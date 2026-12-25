@@ -1,0 +1,79 @@
+# Public testnet kit: node + explorer + faucet behind Caddy.
+# TESTNET ONLY. UNAUDITED. No real value.
+#
+#   cp deploy/.env.example deploy/.env
+#   # edit ICLD_DOMAIN, then:
+#   docker compose -f deploy/docker-compose.yml --env-file deploy/.env up --build -d
+
+services:
+  node:
+    build: ..
+    container_name: icld-public-node
+    environment:
+      CHAIN: testnet
+      DATA_DIR: /data
+      RPC: 0.0.0.0:8545
+      P2P: 0.0.0.0:30333
+      SEEDS: ${ICLD_SEEDS:-seed.ironclad-testnet.example:30333}
+      PEERS: ${ICLD_PEERS:-}
+      MINE: ${ICLD_MINE:-1}
+      RUST_LOG: info
+    volumes:
+      - node-data:/data
+    expose:
+      - "8545"
+    ports:
+      - "30333:30333"
+    restart: unless-stopped
+
+  faucet:
+    build: ..
+    container_name: icld-public-faucet
+    depends_on:
+      - node
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        mkdir -p /data
+        if [ ! -f /data/faucet.wallet.json ]; then
+          icld-wallet keygen --out /data/faucet.wallet.json
+        fi
+        echo "faucet address: $$(icld-wallet address --wallet /data/faucet.wallet.json)"
+        echo "Fund this address from the miner wallet before the faucet can drip."
+        exec icld-faucet --wallet /data/faucet.wallet.json --rpc http://node:8545 --listen 0.0.0.0:8081 --data-dir /data --drip 10 $${CAPTCHA_VERIFY_URL:+--captcha-verify-url $$CAPTCHA_VERIFY_URL}
+    environment:
+      CAPTCHA_VERIFY_URL: ${CAPTCHA_VERIFY_URL:-}
+      FAUCET_CAPTCHA_SECRET: ${FAUCET_CAPTCHA_SECRET:-}
+      RUST_LOG: info
+    volumes:
+      - faucet-data:/data
+    expose:
+      - "8081"
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    container_name: icld-public-caddy
+    depends_on:
+      - node
+      - faucet
+    environment:
+      ICLD_DOMAIN: ${ICLD_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../explorer:/srv/explorer:ro
+      - ../website/public/fonts:/srv/explorer/fonts:ro
+      - ../website/public/logomark.svg:/srv/explorer/logomark.svg:ro
+      - ../website/public/favicon.svg:/srv/explorer/favicon.svg:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    restart: unless-stopped
+
+volumes:
+  node-data:
+  faucet-data:
+  caddy-data:
+  caddy-config:

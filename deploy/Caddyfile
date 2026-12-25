@@ -1,0 +1,27 @@
+# Caddy reverse proxy for the public testnet kit.
+# Set ICLD_DOMAIN to a real hostname for automatic HTTPS.
+# TESTNET ONLY. UNAUDITED. No real value.
+
+{$ICLD_DOMAIN:localhost} {
+	encode gzip
+
+	handle /rpc* {
+		uri strip_prefix /rpc
+		reverse_proxy node:8545
+	}
+
+	handle /faucet* {
+		uri strip_prefix /faucet
+		reverse_proxy faucet:8081
+	}
+
+	handle /health {
+		reverse_proxy node:8545
+	}
+
+	handle {
+		root * /srv/explorer
+		try_files {path} /index.html
+		file_server
+	}
+}

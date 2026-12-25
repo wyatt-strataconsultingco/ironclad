@@ -25,21 +25,52 @@
     </header>
     <main class="wrap page-main">
       <div class="kicker">Operators</div>
-      <h1>Run a node and mine on testnet</h1>
+      <h1>Join the public testnet</h1>
       <p class="lede">
-        The repository ships a three-node Docker Compose testnet. Two nodes mine. One node only
-        validates and syncs. This is a private prototype network, not a public launch.
+        Run a node on <span class="mono">icld-testnet-1</span>. Testnet only, unaudited, no real value.
+        Balances on this network are worthless test data.
       </p>
+
+      <h2>Public testnet parameters</h2>
+      <table>
+        <thead><tr><th>Field</th><th>Value</th></tr></thead>
+        <tbody>
+          <tr><td>Chain id</td><td><code>icld-testnet-1</code></td></tr>
+          <tr><td>Genesis timestamp</td><td><code>1767225600</code> (2026-01-01 00:00:00 UTC)</td></tr>
+          <tr><td>Genesis message</td><td>Ironclad ICLD public testnet icld-testnet-1. Testnet only, unaudited, no real value.</td></tr>
+          <tr><td>DNS seed placeholder</td><td><code>seed.ironclad-testnet.example:30333</code></td></tr>
+          <tr><td>P2P</td><td>TCP 30333</td></tr>
+          <tr><td>RPC</td><td>localhost 8545 only</td></tr>
+        </tbody>
+      </table>
+      <p>
+        The DNS seed is a placeholder until a live hostname is published. If it does not resolve,
+        connect with <code>--peers host:30333</code>.
+      </p>
+
+      <h2>Ubuntu install</h2>
+      <pre><code>git clone https://github.com/wyatt-strataconsultingco/ironclad.git
+cd ironclad
+sudo ./deploy/install.sh</code></pre>
+      <p>
+        The installer supports Ubuntu 22.04 and 24.04 on x86_64 and ARM64. It opens P2P port 30333
+        and keeps RPC on localhost. Oracle Always Free and Windows + Cloudflare Tunnel notes are in
+        <code>deploy/README.md</code>.
+      </p>
+
+      <h2>Run from source</h2>
+      <pre><code>cargo build --release --bins
+./target/release/icld-node --config config/testnet.toml</code></pre>
 
       <h2>Requirements</h2>
       <ul>
-        <li>Linux x86_64</li>
-        <li>Docker Engine and Docker Compose</li>
+        <li>Linux x86_64 or ARM64, or Windows with the release binaries</li>
+        <li>Docker Engine and Docker Compose, for the local three-node lab</li>
         <li>Git, to clone the repository</li>
       </ul>
 
       <h2>Start the three-node testnet</h2>
-      <pre><code>git clone https://origin.cursor.com/git/wyatt-giroux/ironclad.git
+      <pre><code>git clone https://github.com/wyatt-strataconsultingco/ironclad.git
 cd ironclad
 docker compose up --build</code></pre>
       <table>
@@ -72,7 +103,7 @@ sudo apt-get install -y docker.io docker-compose-v2 git
 sudo usermod -aG docker "$USER"
 # log out and back in
 
-git clone https://origin.cursor.com/git/wyatt-giroux/ironclad.git
+git clone https://github.com/wyatt-strataconsultingco/ironclad.git
 cd ironclad
 docker compose up --build -d
 docker compose ps

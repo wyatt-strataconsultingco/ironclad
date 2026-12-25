@@ -36,24 +36,52 @@ pub fn work_for_target(target: &Hash256) -> u128 {
     for b in &target[..16] {
         hi = (hi << 8) | (*b as u128);
     }
-    if hi == 0 {
-        u128::MAX
-    } else {
-        u128::MAX / hi
-    }
+    u128::MAX.checked_div(hi).unwrap_or(u128::MAX)
 }
 
 pub fn compare_target(a: &Hash256, b: &Hash256) -> std::cmp::Ordering {
     a.cmp(b)
 }
 
-/// Bitcoin-style clamp: new = old * actual / expected, limited to [old/4, old*4].
+/// Clamp: new = old * actual / expected, limited to [old/clamp, old*clamp].
 pub fn adjust_target(old: &Hash256, actual_secs: u64, expected_secs: u64) -> Hash256 {
+    adjust_target_clamped(old, actual_secs, expected_secs, 4)
+}
+
+pub fn adjust_target_clamped(
+    old: &Hash256,
+    actual_secs: u64,
+    expected_secs: u64,
+    clamp: u64,
+) -> Hash256 {
     let expected = expected_secs.max(1);
+    let clamp = clamp.max(1);
     let actual = actual_secs
-        .clamp(expected / 4, expected.saturating_mul(4))
+        .clamp(expected / clamp, expected.saturating_mul(clamp))
         .max(1);
     mul_div_target(old, actual, expected)
+}
+
+pub fn bound_target(
+    target: Hash256,
+    hardest: Option<&Hash256>,
+    easiest: Option<&Hash256>,
+) -> Hash256 {
+    let mut out = target;
+    if let Some(hard) = hardest {
+        if out < *hard {
+            out = *hard;
+        }
+    }
+    if let Some(easy) = easiest {
+        if out > *easy {
+            out = *easy;
+        }
+    }
+    if out == [0u8; 32] {
+        out[31] = 1;
+    }
+    out
 }
 
 pub fn next_target(
@@ -63,15 +91,58 @@ pub fn next_target(
     parent_timestamp: u64,
     target_block_time: u64,
 ) -> Hash256 {
-    let next_height = parent_height + 1;
-    if next_height % DIFFICULTY_WINDOW != 0 {
-        return *parent_target;
+    next_target_with_rules(
+        parent_height,
+        parent_target,
+        window_start_timestamp,
+        parent_timestamp,
+        parent_timestamp,
+        target_block_time,
+        4,
+        0,
+        None,
+        None,
+    )
+}
+
+/// Difficulty for the child of `parent`.
+///
+/// `child_timestamp` is the candidate block time (or wall clock while mining).
+/// When `emergency_ease_multiple` is non-zero and the child is late by that
+/// many target spacings, the parent target is eased 2× so a chain with few
+/// miners can recover after a stall.
+#[allow(clippy::too_many_arguments)]
+pub fn next_target_with_rules(
+    parent_height: u64,
+    parent_target: &Hash256,
+    window_start_timestamp: u64,
+    parent_timestamp: u64,
+    child_timestamp: u64,
+    target_block_time: u64,
+    retarget_clamp: u64,
+    emergency_ease_multiple: u64,
+    hardest_target: Option<&Hash256>,
+    easiest_target: Option<&Hash256>,
+) -> Hash256 {
+    let spacing = target_block_time.max(1);
+    if emergency_ease_multiple > 0 {
+        let stall = spacing.saturating_mul(emergency_ease_multiple);
+        if child_timestamp.saturating_sub(parent_timestamp) >= stall {
+            let eased = mul_div_target(parent_target, 2, 1);
+            return bound_target(eased, hardest_target, easiest_target);
+        }
     }
-    let expected = DIFFICULTY_WINDOW.saturating_mul(target_block_time).max(1);
-    let actual = parent_timestamp
-        .saturating_sub(window_start_timestamp)
-        .max(1);
-    adjust_target(parent_target, actual, expected)
+
+    let next_height = parent_height + 1;
+    let mut target = *parent_target;
+    if next_height.is_multiple_of(DIFFICULTY_WINDOW) {
+        let expected = DIFFICULTY_WINDOW.saturating_mul(spacing).max(1);
+        let actual = parent_timestamp
+            .saturating_sub(window_start_timestamp)
+            .max(1);
+        target = adjust_target_clamped(parent_target, actual, expected, retarget_clamp);
+    }
+    bound_target(target, hardest_target, easiest_target)
 }
 
 fn mul_div_target(target: &Hash256, mul: u64, div: u64) -> Hash256 {
@@ -125,6 +196,23 @@ mod tests {
         assert!(slower > t);
         let faster = adjust_target(&t, 8, 16);
         assert!(faster < t);
+    }
+
+    #[test]
+    fn few_miner_clamp_is_two_x() {
+        let t = target_from_zero_bits(16);
+        let slower = adjust_target_clamped(&t, 1_000, 16, 2);
+        let doubled = adjust_target_clamped(&t, 32, 16, 2);
+        assert_eq!(slower, doubled);
+    }
+
+    #[test]
+    fn emergency_ease_when_block_is_late() {
+        let t = target_from_zero_bits(16);
+        let easy = target_from_zero_bits(12);
+        let next = next_target_with_rules(3, &t, 100, 110, 110 + 8 * 6, 8, 2, 6, None, Some(&easy));
+        assert!(next > t);
+        assert!(next <= easy);
     }
 
     #[test]

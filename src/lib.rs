@@ -3,9 +3,11 @@
 //! TESTNET ONLY. UNAUDITED. Not for mainnet funds.
 
 pub mod chain;
+pub mod config;
 pub mod consensus;
 pub mod crypto;
 pub mod error;
+pub mod faucet;
 pub mod hash;
 pub mod mempool;
 pub mod node;

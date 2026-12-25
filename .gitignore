@@ -3,7 +3,10 @@
 /website/dist
 /data
 /data-*
+/data-faucet
+/data-testnet
 *.wallet.json
+faucet-limits.json
 .icld/
 **/*.icl
 .DS_Store

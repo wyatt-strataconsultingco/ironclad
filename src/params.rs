@@ -3,6 +3,9 @@
 //! Fair launch: genesis pays no reward and allocates nothing to a founder.
 //! Emission follows a Bitcoin-style halving schedule that sums to the cap.
 
+use crate::consensus::target_from_zero_bits;
+use crate::hash::Hash256;
+
 /// Ticker.
 pub const TICKER: &str = "ICLD";
 /// Human-readable chain name.
@@ -34,6 +37,18 @@ pub const ML_DSA_65_PK_LEN: usize = 1952;
 /// ML-DSA-65 signature length (FIPS 204).
 pub const ML_DSA_65_SIG_LEN: usize = 3309;
 
+/// Public testnet chain id. Transactions and P2P Hello must use this value.
+pub const TESTNET_CHAIN_ID: &str = "icld-testnet-1";
+/// Dev chain id.
+pub const DEV_CHAIN_ID: &str = "ironclad-dev";
+/// Genesis message committed into the public testnet genesis merkle root.
+pub const TESTNET_GENESIS_MESSAGE: &str =
+    "Ironclad ICLD public testnet icld-testnet-1. Testnet only, unaudited, no real value.";
+/// Placeholder DNS seed. Operators replace this with a live hostname.
+pub const TESTNET_DNS_SEED: &str = "seed.ironclad-testnet.example:30333";
+/// Default P2P port.
+pub const DEFAULT_P2P_PORT: u16 = 30333;
+
 #[derive(Clone, Debug)]
 pub struct ChainParams {
     pub chain_id: String,
@@ -42,33 +57,70 @@ pub struct ChainParams {
     /// required leading zero bits of the BLAKE3 PoW hash.
     pub initial_zero_bits: u32,
     pub mine: bool,
+    /// Genesis timestamp committed into block 0.
+    pub genesis_timestamp: u64,
+    /// Optional genesis message. Empty on the dev chain.
+    pub genesis_message: String,
+    /// Built-in seed nodes (`host:port` or DNS names).
+    pub seed_nodes: Vec<String>,
+    /// Max retarget change per window, as a multiplier (4 = Bitcoin-style).
+    pub retarget_clamp: u64,
+    /// If a block timestamp is at least this many multiples of the target
+    /// spacing after its parent, ease difficulty. 0 disables the rule.
+    pub emergency_ease_multiple: u64,
+    /// Hardest allowed target (smallest numeric value). None = no extra cap.
+    pub hardest_target: Option<Hash256>,
+    /// Easiest allowed target (largest numeric value). None = no extra cap.
+    pub easiest_target: Option<Hash256>,
 }
 
 impl ChainParams {
     pub fn dev() -> Self {
         Self {
-            chain_id: "ironclad-dev".into(),
+            chain_id: DEV_CHAIN_ID.into(),
             target_block_time_secs: 1,
             initial_zero_bits: 12,
             mine: false,
+            genesis_timestamp: GENESIS_TIMESTAMP,
+            genesis_message: String::new(),
+            seed_nodes: vec![],
+            retarget_clamp: 4,
+            emergency_ease_multiple: 0,
+            hardest_target: None,
+            easiest_target: None,
         }
     }
 
     pub fn testnet() -> Self {
+        // 20 zero bits is reachable by a single CPU miner. Difficulty may rise
+        // at most 8× harder than genesis and may ease back to the genesis target.
+        let initial_zero_bits = 20;
+        let initial = target_from_zero_bits(initial_zero_bits);
         Self {
-            chain_id: "ironclad-testnet-1".into(),
+            chain_id: TESTNET_CHAIN_ID.into(),
             target_block_time_secs: 8,
-            initial_zero_bits: 22,
+            initial_zero_bits,
             mine: false,
+            genesis_timestamp: GENESIS_TIMESTAMP,
+            genesis_message: TESTNET_GENESIS_MESSAGE.into(),
+            seed_nodes: vec![TESTNET_DNS_SEED.into()],
+            retarget_clamp: 2,
+            emergency_ease_multiple: 6,
+            hardest_target: Some(target_from_zero_bits(initial_zero_bits + 3)),
+            easiest_target: Some(initial),
         }
     }
 
     pub fn from_name(name: &str) -> Option<Self> {
         match name {
             "dev" => Some(Self::dev()),
-            "testnet" => Some(Self::testnet()),
+            "testnet" | "icld-testnet-1" => Some(Self::testnet()),
             _ => None,
         }
+    }
+
+    pub fn is_testnet(&self) -> bool {
+        self.chain_id == TESTNET_CHAIN_ID
     }
 }
 
@@ -96,4 +148,36 @@ pub fn emitted_supply(height: u64) -> u128 {
         }
     }
     total.min(MAX_SUPPLY)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::types::Block;
+
+    #[test]
+    fn testnet_genesis_is_reproducible() {
+        let params = ChainParams::testnet();
+        assert_eq!(params.chain_id, "icld-testnet-1");
+        assert_eq!(params.genesis_timestamp, GENESIS_TIMESTAMP);
+        assert_eq!(params.genesis_message, TESTNET_GENESIS_MESSAGE);
+        let a = Block::genesis(&params, target_from_zero_bits(params.initial_zero_bits));
+        let b = Block::genesis(&params, target_from_zero_bits(params.initial_zero_bits));
+        assert_eq!(a.hash(), b.hash());
+        assert_eq!(a.header.timestamp, GENESIS_TIMESTAMP);
+        assert!(a.transactions.is_empty());
+        assert_ne!(
+            a.header.merkle_root,
+            crate::hash::merkle_root(&[]),
+            "testnet genesis commits to the genesis message"
+        );
+    }
+
+    #[test]
+    fn from_name_accepts_public_testnet_id() {
+        assert_eq!(
+            ChainParams::from_name("icld-testnet-1").unwrap().chain_id,
+            TESTNET_CHAIN_ID
+        );
+    }
 }

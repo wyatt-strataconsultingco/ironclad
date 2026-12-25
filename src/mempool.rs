@@ -20,6 +20,10 @@ impl Mempool {
         self.txs.len()
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.txs.is_empty()
+    }
+
     pub fn insert(
         &mut self,
         tx: Transaction,
