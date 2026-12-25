@@ -8,6 +8,12 @@ proof of work with a fair launch: no premine and no founder allocation.
 
 Project owner: **Wyatt Peterson**.
 
+## AI assistance and audit status
+
+This repository was written with AI assistance. The code, tests, documentation,
+and website have **not** been independently audited. Treat every part of this
+project as unaudited testnet software. Do not use it with real funds.
+
 This repository is a working prototype with a local development chain, a CLI
 wallet, automated tests, and a three-node Docker testnet. It is not mainnet
 software.
@@ -295,5 +301,20 @@ Deploy the contents of `website/dist` to any static host. See `website/README.md
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Licensed under either of
+
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
+- MIT license ([LICENSE-MIT](LICENSE-MIT))
+
+at your option. See [LICENSE](LICENSE).
+
+Unless you explicitly state otherwise, any contribution intentionally submitted
+for inclusion in this project shall be dual-licensed as above, without any
+additional terms or conditions.
+
+## Security and conduct
+
+- Security reports: [SECURITY.md](SECURITY.md)
+- Contribution guide: [CONTRIBUTING.md](CONTRIBUTING.md)
+- Code of conduct: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 
