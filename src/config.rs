@@ -78,7 +78,7 @@ chain = "testnet"
 data_dir = "/var/lib/ironclad"
 rpc = "127.0.0.1:8545"
 p2p = "0.0.0.0:30333"
-seeds = ["seed.ironclad-testnet.example:30333"]
+seeds = []
 peers = []
 mine = false
 "#
@@ -93,7 +93,7 @@ mod tests {
         let cfg: NodeFileConfig = toml::from_str(testnet_config_template()).unwrap();
         assert_eq!(cfg.chain.as_deref(), Some("testnet"));
         assert_eq!(cfg.rpc.as_deref(), Some("127.0.0.1:8545"));
-        assert_eq!(cfg.seeds, vec!["seed.ironclad-testnet.example:30333"]);
+        assert!(cfg.seeds.is_empty());
     }
 
     #[test]

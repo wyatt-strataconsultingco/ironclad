@@ -12,12 +12,12 @@ Public testnet identity:
 | Chain id | `icld-testnet-1` |
 | Genesis timestamp | `1767225600` (2026-01-01 00:00:00 UTC) |
 | Genesis message | `Ironclad ICLD public testnet icld-testnet-1. Testnet only, unaudited, no real value.` |
-| DNS seed placeholder | `seed.ironclad-testnet.example:30333` |
+| Default seeds | none (empty until live seeds are published) |
 | P2P | TCP `30333` |
 | RPC | `127.0.0.1:8545` (localhost only) |
 
-Replace the DNS seed placeholder with a live hostname before inviting the public
-to join. Until then, pass `--peers host:30333` or set `peers` in the config.
+The default seed list is empty. Pass `--peers host:30333` or set `peers` / `ICLD_PEERS`
+until live seed hostnames are published.
 
 ## Ubuntu 22.04 / 24.04 (x86_64 and ARM64)
 

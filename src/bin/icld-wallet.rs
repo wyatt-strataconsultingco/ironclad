@@ -123,8 +123,8 @@ fn main() -> anyhow::Result<()> {
             let fee_sparks = parse_icld(&fee)?.max(MIN_FEE);
             let info = rpc_call(&rpc, "icld_getChainInfo", json!({}))?;
             let chain_id = info["chain_id"].as_str().unwrap_or(&chain_id).to_string();
-            let bal = rpc_call(&rpc, "icld_getBalance", json!({"address": file.address}))?;
-            let nonce = bal["nonce"].as_u64().unwrap_or(0);
+            let next = rpc_call(&rpc, "icld_getNextNonce", json!({"address": file.address}))?;
+            let nonce = next["nonce"].as_u64().unwrap_or(0);
             let mut tx = Transaction {
                 chain_id,
                 to: to_addr,
@@ -141,6 +141,9 @@ fn main() -> anyhow::Result<()> {
                 "icld_sendRawTransaction",
                 json!({"tx": hex::encode(raw)}),
             )?;
+            if res.get("txid").and_then(|v| v.as_str()).is_none() {
+                anyhow::bail!("node did not return a txid");
+            }
             println!("txid: {}", res["txid"].as_str().unwrap_or("?"));
             println!("from: {}", file.address);
             println!("to:   {to}");
@@ -189,6 +192,10 @@ fn rpc_call(
     });
     let resp: serde_json::Value = ureq::post(rpc).send_json(body)?.into_json()?;
     if let Some(err) = resp.get("error") {
+        let text = err.to_string();
+        if text.contains("already known") {
+            anyhow::bail!("transaction already known: {text}");
+        }
         anyhow::bail!("rpc error: {err}");
     }
     Ok(resp["result"].clone())

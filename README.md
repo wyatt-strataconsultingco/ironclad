@@ -216,7 +216,7 @@ Public testnet parameters:
 | Chain id | `icld-testnet-1` |
 | Genesis timestamp | `1767225600` (2026-01-01 00:00:00 UTC) |
 | Genesis message | `Ironclad ICLD public testnet icld-testnet-1. Testnet only, unaudited, no real value.` |
-| DNS seed placeholder | `seed.ironclad-testnet.example:30333` |
+| Default seeds | none (empty until live seeds are published) |
 | P2P | TCP `30333` |
 | RPC | localhost `8545` |
 
@@ -233,11 +233,11 @@ Or pass seeds and peers on the CLI:
   --data-dir ./data-testnet \
   --rpc 127.0.0.1:8545 \
   --p2p 0.0.0.0:30333 \
-  --seeds seed.ironclad-testnet.example:30333
+  --peers host:30333
 ```
 
-The DNS name is a placeholder. Until it resolves, add a live peer with
-`--peers host:30333`. Difficulty retargets every 16 blocks with a 2× clamp, and
+The default seed list is empty. Add a live peer with `--peers host:30333` or
+`seeds` in the config. Difficulty retargets every 16 blocks with a 2× clamp, and
 eases if a block is late, so a chain with few miners can recover after a stall.
 
 One-command Ubuntu install, Oracle Always Free notes, and a Windows +
@@ -303,6 +303,7 @@ POST `/` with JSON-RPC 2.0:
 - `icld_getChainInfo`
 - `icld_getBalance` `{ "address": "icld1…" }`
 - `icld_getNonce` `{ "address": "icld1…" }`
+- `icld_getNextNonce` `{ "address": "icld1…" }` (confirmed nonce plus pending mempool txs)
 - `icld_sendRawTransaction` `{ "tx": "<bincode hex>" }`
 - `icld_getBlock` `{ "height": 1 }` or `{ "hash": "…" }`
 - `icld_getTransaction` `{ "txid": "…" }`
@@ -325,13 +326,15 @@ This prototype is **not** ready for a public currency launch. Before mainnet:
 5. Hardening of ML-KEM P2P: peer identity, eclipse/sybil resistance, and
    connection limits. The hybrid handshake is present; the surrounding network
    stack is still prototype code.
-6. Live public seed nodes. The repository ships a DNS seed placeholder and a
-   documented bootstrap path.
-7. ASIC-resistant PoW (RandomX or equivalent) with public benchmarks.
-8. Encrypted wallet files, mnemonic backup, and key-derivation standards.
-9. Fee market / DoS limits sized for 3 KiB+ signatures.
-10. Reproducible builds, signed releases, and a vulnerability disclosure policy.
-11. Longer-running public testnet with external miners and upgrade rehearsals.
+6. Live public seed nodes. The default seed list is empty until operators
+   publish hostnames.
+7. Replace `bincode` 1.x. The crate is unmaintained and must be replaced before
+   mainnet. The testnet wire format still uses it so existing nodes stay compatible.
+8. ASIC-resistant PoW (RandomX or equivalent) with public benchmarks.
+9. Encrypted wallet files, mnemonic backup, and key-derivation standards.
+10. Fee market / DoS limits sized for 3 KiB+ signatures.
+11. Reproducible builds, signed releases, and a vulnerability disclosure policy.
+12. Longer-running public testnet with external miners and upgrade rehearsals.
 
 Until those items are done, treat every ICLD balance on this software as
 worthless test data.

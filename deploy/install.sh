@@ -102,7 +102,7 @@ chain = "testnet"
 data_dir = "/var/lib/ironclad"
 rpc = "127.0.0.1:8545"
 p2p = "0.0.0.0:30333"
-seeds = ["seed.ironclad-testnet.example:30333"]
+seeds = []
 peers = []
 mine = false
 EOF

@@ -14,7 +14,7 @@ services:
       DATA_DIR: /data
       RPC: 0.0.0.0:8545
       P2P: 0.0.0.0:30333
-      SEEDS: ${ICLD_SEEDS:-seed.ironclad-testnet.example:30333}
+      SEEDS: ${ICLD_SEEDS:-}
       PEERS: ${ICLD_PEERS:-}
       MINE: ${ICLD_MINE:-1}
       RUST_LOG: info
