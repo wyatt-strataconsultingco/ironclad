@@ -46,22 +46,64 @@ jobs:
         shell: bash
         run: |
           mkdir -p dist
-          cp target/${{ matrix.target }}/release/icld-node dist/
-          cp target/${{ matrix.target }}/release/icld-wallet dist/
-          cp target/${{ matrix.target }}/release/icld-faucet dist/
-          tar -C dist -czf icld-${{ matrix.name }}.tar.gz icld-node icld-wallet icld-faucet
+          cp "target/${{ matrix.target }}/release/icld-node" dist/
+          cp "target/${{ matrix.target }}/release/icld-wallet" dist/
+          cp "target/${{ matrix.target }}/release/icld-faucet" dist/
+          tar -C dist -czf "icld-${{ matrix.name }}.tar.gz" icld-node icld-wallet icld-faucet
       - name: Package (windows)
         if: matrix.archive == 'zip'
-        shell: bash
+        shell: pwsh
         run: |
-          mkdir -p dist
-          cp target/${{ matrix.target }}/release/icld-node.exe dist/
-          cp target/${{ matrix.target }}/release/icld-wallet.exe dist/
-          cp target/${{ matrix.target }}/release/icld-faucet.exe dist/
-          cd dist && zip ../icld-${{ matrix.name }}.zip icld-node.exe icld-wallet.exe icld-faucet.exe
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/icld-node.exe" dist/
+          Copy-Item "target/${{ matrix.target }}/release/icld-wallet.exe" dist/
+          Copy-Item "target/${{ matrix.target }}/release/icld-faucet.exe" dist/
+          Compress-Archive -Path dist/icld-node.exe,dist/icld-wallet.exe,dist/icld-faucet.exe -DestinationPath "icld-${{ matrix.name }}.zip" -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: icld-${{ matrix.name }}
+          path: icld-${{ matrix.name }}.*
+          if-no-files-found: error
+
+  publish:
+    name: GitHub prerelease
+    needs: binaries
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Write SHA256SUMS
+        run: |
+          cd artifacts
+          ls -la
+          sha256sum icld-* > SHA256SUMS
+          cat SHA256SUMS
       - uses: softprops/action-gh-release@v2
         with:
-          files: icld-${{ matrix.name }}.*
+          files: |
+            artifacts/icld-linux-x86_64.tar.gz
+            artifacts/icld-linux-aarch64.tar.gz
+            artifacts/icld-windows-x86_64.zip
+            artifacts/icld-macos.tar.gz
+            artifacts/SHA256SUMS
+          prerelease: true
+          draft: false
+          fail_on_unmatched_files: true
+          name: ${{ github.ref_name }}
+          body: |
+            TESTNET ONLY, UNAUDITED, no real value.
+
+            Ironclad (ICLD) public testnet binaries for `icld-testnet-1`.
+            These builds are unaudited testnet software. Balances have no cash value.
+
+            Assets:
+            - `icld-windows-x86_64.zip` — `icld-node.exe`, `icld-wallet.exe`, `icld-faucet.exe`
+            - `icld-linux-x86_64.tar.gz`
+            - `icld-linux-aarch64.tar.gz`
+            - `icld-macos.tar.gz`
+            - `SHA256SUMS`
 
   docker:
     name: GHCR image
