@@ -57,6 +57,9 @@ struct AppState {
     policy: FaucetPolicy,
     ledger_path: PathBuf,
     ledger: Arc<Mutex<FaucetLedger>>,
+    /// Serializes drip signing so pending nonces stay unique.
+    send_lock: Arc<Mutex<()>>,
+    next_nonce: Arc<Mutex<Option<u64>>>,
 }
 
 #[derive(Deserialize)]
@@ -91,6 +94,8 @@ async fn main() -> anyhow::Result<()> {
         policy,
         ledger_path: ledger_path.clone(),
         ledger: Arc::new(Mutex::new(FaucetLedger::load(&ledger_path))),
+        send_lock: Arc::new(Mutex::new(())),
+        next_nonce: Arc::new(Mutex::new(None)),
     };
 
     tracing::warn!("TESTNET FAUCET ONLY — coins have no real value");
@@ -167,13 +172,20 @@ async fn drip_inner(st: &AppState, ip: &str, req: DripReq) -> Result<Value, Stri
         )?;
     }
 
+    let _guard = st.send_lock.lock();
     let keys = st.wallet.keys().map_err(|e| e.to_string())?;
-    let bal = rpc_call(
+    let remote = rpc_call(
         &st.rpc,
-        "icld_getBalance",
+        "icld_getNextNonce",
         json!({"address": st.wallet.address}),
     )?;
-    let nonce = bal["nonce"].as_u64().unwrap_or(0);
+    let remote_nonce = remote["nonce"].as_u64().unwrap_or(0);
+    let nonce = {
+        let mut local = st.next_nonce.lock();
+        let n = local.map(|v| v.max(remote_nonce)).unwrap_or(remote_nonce);
+        *local = Some(n.saturating_add(1));
+        n
+    };
     let mut tx = Transaction {
         chain_id: chain_id.to_string(),
         to: recipient,
@@ -185,11 +197,17 @@ async fn drip_inner(st: &AppState, ip: &str, req: DripReq) -> Result<Value, Stri
     };
     tx.signature = keys.sign(&tx.signing_bytes());
     let raw = bincode::serialize(&tx).map_err(|e| e.to_string())?;
-    let sent = rpc_call(
+    let sent = match rpc_call(
         &st.rpc,
         "icld_sendRawTransaction",
         json!({"tx": hex::encode(raw)}),
-    )?;
+    ) {
+        Ok(v) => v,
+        Err(e) => {
+            *st.next_nonce.lock() = Some(nonce);
+            return Err(e);
+        }
+    };
 
     {
         let mut ledger = st.ledger.lock();

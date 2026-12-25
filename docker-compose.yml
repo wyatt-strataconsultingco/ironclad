@@ -10,7 +10,7 @@ services:
       MINE: "1"
       RUST_LOG: info
     ports:
-      - "8545:8545"
+      - "127.0.0.1:8545:8545"
       - "30333:30333"
     volumes:
       - node1-data:/data
@@ -30,7 +30,7 @@ services:
       MINE: "0"
       RUST_LOG: info
     ports:
-      - "8546:8545"
+      - "127.0.0.1:8546:8545"
       - "30334:30333"
     volumes:
       - node2-data:/data
@@ -50,7 +50,7 @@ services:
       MINE: "1"
       RUST_LOG: info
     ports:
-      - "8547:8545"
+      - "127.0.0.1:8547:8545"
       - "30335:30333"
     volumes:
       - node3-data:/data

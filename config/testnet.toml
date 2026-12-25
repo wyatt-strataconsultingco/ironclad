@@ -4,12 +4,12 @@
 # chain id: icld-testnet-1
 # genesis timestamp: 1767225600 (2026-01-01 00:00:00 UTC)
 # genesis message: Ironclad ICLD public testnet icld-testnet-1. Testnet only, unaudited, no real value.
-# DNS seed placeholder: seed.ironclad-testnet.example
+# Default seed list is empty until live public seeds are published.
 
 chain = "testnet"
 data_dir = "./data-testnet"
 rpc = "127.0.0.1:8545"
 p2p = "0.0.0.0:30333"
-seeds = ["seed.ironclad-testnet.example:30333"]
+seeds = []
 peers = []
 mine = false

@@ -157,6 +157,15 @@ async fn handle(node: &SharedNode, method: &str, params: Value) -> Result<Value,
             let n = node.lock();
             Ok(json!({ "nonce": n.chain.state().nonce(&addr) }))
         }
+        "icld_getNextNonce" => {
+            let addr = parse_addr(&params)?;
+            let n = node.lock();
+            let nonce = n.mempool.next_nonce(n.chain.state(), &addr);
+            Ok(json!({
+                "nonce": nonce,
+                "confirmed": n.chain.state().nonce(&addr),
+            }))
+        }
         "icld_sendRawTransaction" => {
             let hex_tx = param_str(&params, "tx").or_else(|_| {
                 params

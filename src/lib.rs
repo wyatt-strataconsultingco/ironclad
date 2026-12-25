@@ -13,6 +13,7 @@ pub mod mempool;
 pub mod node;
 pub mod p2p;
 pub mod params;
+pub mod peers;
 pub mod rpc;
 pub mod state;
 pub mod types;

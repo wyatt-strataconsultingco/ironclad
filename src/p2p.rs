@@ -31,6 +31,7 @@ pub enum P2pMsg {
         genesis: [u8; 32],
         height: u64,
         tip: [u8; 32],
+        node_id: [u8; 32],
     },
     GetBlocks {
         from_height: u64,
@@ -59,7 +60,9 @@ impl SecureConn {
         stream.write_all(MAGIC).await?;
         let dk_ek = MlKem768::generate_keypair();
         let (dk, ek) = dk_ek;
-        let x_secret = StaticSecret::random_from_rng(rand::thread_rng());
+        let mut x_bytes = [0u8; 32];
+        rand::RngCore::fill_bytes(&mut rand::thread_rng(), &mut x_bytes);
+        let x_secret = StaticSecret::from(x_bytes);
         let x_public = XPublic::from(&x_secret);
 
         let mut share = Vec::with_capacity(1184 + 32);
@@ -102,7 +105,9 @@ impl SecureConn {
         let ek = EncapsulationKey::<MlKem768>::new(&ek_bytes)
             .map_err(|_| IcldError::msg("invalid ml-kem encapsulation key"))?;
         let (ct, pq) = ek.encapsulate();
-        let x_secret = StaticSecret::random_from_rng(rand::thread_rng());
+        let mut x_bytes = [0u8; 32];
+        rand::RngCore::fill_bytes(&mut rand::thread_rng(), &mut x_bytes);
+        let x_secret = StaticSecret::from(x_bytes);
         let x_public = XPublic::from(&x_secret);
         let mut peer_x = [0u8; 32];
         peer_x.copy_from_slice(&share[1184..]);

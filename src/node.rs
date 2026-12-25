@@ -14,6 +14,7 @@ use crate::hash::Hash256;
 use crate::mempool::Mempool;
 use crate::p2p::{P2pMsg, SecureConn};
 use crate::params::{ChainParams, MAX_TXS_PER_BLOCK};
+use crate::peers::{PeerDir, PeerTable};
 use crate::types::{Block, Transaction};
 
 pub type SharedNode = Arc<Mutex<NodeInner>>;
@@ -36,14 +37,16 @@ pub struct NodeInner {
     pub miner: Option<Address>,
     pub p2p_addr: String,
     pub peer_count: usize,
+    pub peers: PeerTable,
+    pub node_id: [u8; 32],
     pub outbound: broadcast::Sender<P2pMsg>,
 }
 
 impl NodeInner {
     pub fn submit_tx(&mut self, tx: Transaction) -> Result<Hash256> {
         let txid = tx.txid();
-        if self.mempool.contains(&txid) {
-            return Ok(txid);
+        if self.mempool.contains(&txid) || self.chain.find_tx(&txid).is_some() {
+            return Err(IcldError::msg("transaction already known"));
         }
         self.mempool
             .insert(tx.clone(), self.chain.state(), &self.chain.params.chain_id)?;
@@ -76,6 +79,8 @@ impl NodeHandle {
 pub async fn start(cfg: NodeConfig) -> anyhow::Result<NodeHandle> {
     let chain = Blockchain::open(cfg.params.clone(), Some(&cfg.data_dir))?;
     let (outbound, _) = broadcast::channel(256);
+    let mut node_id = [0u8; 32];
+    rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut node_id);
     let inner = Arc::new(Mutex::new(NodeInner {
         chain,
         mempool: Mempool::new(),
@@ -83,6 +88,8 @@ pub async fn start(cfg: NodeConfig) -> anyhow::Result<NodeHandle> {
         miner: cfg.miner,
         p2p_addr: cfg.p2p_addr.to_string(),
         peer_count: 0,
+        peers: PeerTable::new(),
+        node_id,
         outbound: outbound.clone(),
     }));
 
@@ -124,10 +131,19 @@ pub async fn start(cfg: NodeConfig) -> anyhow::Result<NodeHandle> {
                     acc = p2p_listener.accept() => {
                         match acc {
                             Ok((stream, addr)) => {
+                                let key = addr.to_string();
+                                {
+                                    let mut n = node.lock();
+                                    if !n.peers.try_reserve_inbound(&key) {
+                                        tracing::debug!("reject inbound {addr}: duplicate or inbound cap");
+                                        continue;
+                                    }
+                                    n.peer_count = n.peers.total();
+                                }
                                 tracing::info!("inbound peer {addr}");
                                 let node = node.clone();
                                 tokio::spawn(async move {
-                                    if let Err(e) = handle_peer(node, stream, false).await {
+                                    if let Err(e) = handle_peer(node, stream, false, key).await {
                                         tracing::warn!("peer {addr} closed: {e}");
                                     }
                                 });
@@ -155,6 +171,13 @@ pub async fn start(cfg: NodeConfig) -> anyhow::Result<NodeHandle> {
                 }
                 let resolved = crate::config::resolve_endpoints(&dial);
                 for peer in resolved {
+                    {
+                        let mut n = node.lock();
+                        if !n.peers.try_reserve_outbound(&peer) {
+                            continue;
+                        }
+                        n.peer_count = n.peers.total();
+                    }
                     let node = node.clone();
                     tokio::spawn(async move {
                         match tokio::time::timeout(
@@ -165,12 +188,19 @@ pub async fn start(cfg: NodeConfig) -> anyhow::Result<NodeHandle> {
                         {
                             Ok(Ok(stream)) => {
                                 tracing::info!("connected to peer {peer}");
-                                if let Err(e) = handle_peer(node, stream, true).await {
+                                if let Err(e) = handle_peer(node, stream, true, peer.clone()).await
+                                {
                                     tracing::warn!("peer {peer} error: {e}");
                                 }
                             }
-                            Ok(Err(e)) => tracing::debug!("dial {peer}: {e}"),
-                            Err(_) => tracing::debug!("dial {peer}: timed out"),
+                            Ok(Err(e)) => {
+                                tracing::debug!("dial {peer}: {e}");
+                                release_peer(&node, &peer, PeerDir::Outbound, None);
+                            }
+                            Err(_) => {
+                                tracing::debug!("dial {peer}: timed out");
+                                release_peer(&node, &peer, PeerDir::Outbound, None);
+                            }
                         }
                     });
                 }
@@ -246,17 +276,40 @@ pub async fn start(cfg: NodeConfig) -> anyhow::Result<NodeHandle> {
     })
 }
 
-async fn handle_peer(node: SharedNode, stream: TcpStream, initiator: bool) -> Result<()> {
+fn release_peer(node: &SharedNode, addr: &str, dir: PeerDir, node_id: Option<[u8; 32]>) {
+    let mut n = node.lock();
+    n.peers.release(addr, dir, node_id);
+    n.peer_count = n.peers.total();
+}
+
+async fn handle_peer(
+    node: SharedNode,
+    stream: TcpStream,
+    initiator: bool,
+    addr: String,
+) -> Result<()> {
+    let dir = if initiator {
+        PeerDir::Outbound
+    } else {
+        PeerDir::Inbound
+    };
+    let mut registered_id = None;
+    let result = handle_peer_inner(&node, stream, initiator, &mut registered_id).await;
+    release_peer(&node, &addr, dir, registered_id);
+    result
+}
+
+async fn handle_peer_inner(
+    node: &SharedNode,
+    stream: TcpStream,
+    initiator: bool,
+    registered_id: &mut Option<[u8; 32]>,
+) -> Result<()> {
     let mut conn = if initiator {
         SecureConn::initiator(stream).await?
     } else {
         SecureConn::responder(stream).await?
     };
-
-    {
-        let mut n = node.lock();
-        n.peer_count += 1;
-    }
 
     let hello = {
         let n = node.lock();
@@ -265,6 +318,7 @@ async fn handle_peer(node: SharedNode, stream: TcpStream, initiator: bool) -> Re
             genesis: n.chain.genesis_hash(),
             height: n.chain.height(),
             tip: n.chain.tip_hash(),
+            node_id: n.node_id,
         }
     };
     conn.send(&hello).await?;
@@ -274,25 +328,20 @@ async fn handle_peer(node: SharedNode, stream: TcpStream, initiator: bool) -> Re
         n.outbound.subscribe()
     };
 
-    let result = peer_loop(&node, &mut conn, &mut outbound).await;
-
-    {
-        let mut n = node.lock();
-        n.peer_count = n.peer_count.saturating_sub(1);
-    }
-    result
+    peer_loop(node, &mut conn, &mut outbound, registered_id).await
 }
 
 async fn peer_loop(
     node: &SharedNode,
     conn: &mut SecureConn,
     outbound: &mut broadcast::Receiver<P2pMsg>,
+    registered_id: &mut Option<[u8; 32]>,
 ) -> Result<()> {
     loop {
         tokio::select! {
             msg = conn.recv() => {
                 let msg = msg?;
-                handle_p2p(node, conn, msg).await?;
+                handle_p2p(node, conn, msg, registered_id).await?;
             }
             out = outbound.recv() => {
                 match out {
@@ -306,25 +355,42 @@ async fn peer_loop(
     Ok(())
 }
 
-async fn handle_p2p(node: &SharedNode, conn: &mut SecureConn, msg: P2pMsg) -> Result<()> {
+async fn handle_p2p(
+    node: &SharedNode,
+    conn: &mut SecureConn,
+    msg: P2pMsg,
+    registered_id: &mut Option<[u8; 32]>,
+) -> Result<()> {
     match msg {
         P2pMsg::Hello {
             chain_id,
             genesis,
             height,
             tip,
+            node_id,
         } => {
-            let (our_chain, our_genesis, our_height, our_tip) = {
+            let (our_chain, our_genesis, our_height, our_tip, our_id) = {
                 let n = node.lock();
                 (
                     n.chain.params.chain_id.clone(),
                     n.chain.genesis_hash(),
                     n.chain.height(),
                     n.chain.tip_hash(),
+                    n.node_id,
                 )
             };
             if chain_id != our_chain || genesis != our_genesis {
                 return Err(IcldError::msg("peer is on a different chain"));
+            }
+            if node_id == our_id {
+                return Err(IcldError::msg("refusing connection to self"));
+            }
+            if registered_id.is_none() {
+                let mut n = node.lock();
+                if !n.peers.try_register_node_id(node_id) {
+                    return Err(IcldError::msg("peer already connected"));
+                }
+                *registered_id = Some(node_id);
             }
             if height > our_height || (height == our_height && tip != our_tip) {
                 // Pull from genesis+1 so a competing fork can be indexed and reorged.

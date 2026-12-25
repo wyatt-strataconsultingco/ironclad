@@ -96,4 +96,20 @@ impl Mempool {
     pub fn contains(&self, txid: &Hash256) -> bool {
         self.txs.contains_key(txid)
     }
+
+    /// Next nonce for `addr`, counting consecutive pending mempool transactions.
+    pub fn next_nonce(&self, state: &ChainState, addr: &Address) -> u64 {
+        let mut nonce = state.nonce(addr);
+        loop {
+            let pending = self
+                .txs
+                .values()
+                .any(|tx| tx.from_address().ok().as_ref() == Some(addr) && tx.nonce == nonce);
+            if pending {
+                nonce = nonce.saturating_add(1);
+            } else {
+                return nonce;
+            }
+        }
+    }
 }

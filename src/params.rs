@@ -44,8 +44,6 @@ pub const DEV_CHAIN_ID: &str = "ironclad-dev";
 /// Genesis message committed into the public testnet genesis merkle root.
 pub const TESTNET_GENESIS_MESSAGE: &str =
     "Ironclad ICLD public testnet icld-testnet-1. Testnet only, unaudited, no real value.";
-/// Placeholder DNS seed. Operators replace this with a live hostname.
-pub const TESTNET_DNS_SEED: &str = "seed.ironclad-testnet.example:30333";
 /// Default P2P port.
 pub const DEFAULT_P2P_PORT: u16 = 30333;
 
@@ -103,7 +101,7 @@ impl ChainParams {
             mine: false,
             genesis_timestamp: GENESIS_TIMESTAMP,
             genesis_message: TESTNET_GENESIS_MESSAGE.into(),
-            seed_nodes: vec![TESTNET_DNS_SEED.into()],
+            seed_nodes: vec![],
             retarget_clamp: 2,
             emergency_ease_multiple: 6,
             hardest_target: Some(target_from_zero_bits(initial_zero_bits + 3)),
