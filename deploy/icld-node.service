@@ -1,0 +1,23 @@
+[Unit]
+Description=Ironclad ICLD testnet node (TESTNET ONLY, unaudited, no real value)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ironclad
+Group=ironclad
+WorkingDirectory=/var/lib/ironclad
+Environment=RUST_LOG=info
+ExecStart=/usr/local/bin/icld-node --config /etc/ironclad/testnet.toml
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/ironclad
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

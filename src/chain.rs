@@ -3,7 +3,7 @@ use std::fs::{self, File};
 use std::io::{BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 
-use crate::consensus::{check_pow, next_target, target_from_zero_bits, work_for_target};
+use crate::consensus::{check_pow, next_target_with_rules, target_from_zero_bits, work_for_target};
 use crate::crypto::Address;
 use crate::error::{IcldError, Result};
 use crate::hash::Hash256;
@@ -42,10 +42,7 @@ impl Blockchain {
         if let Some(loaded) = chain.try_load()? {
             return Ok(loaded);
         }
-        let genesis = Block::genesis(
-            &params.chain_id,
-            target_from_zero_bits(params.initial_zero_bits),
-        );
+        let genesis = Block::genesis(&params, target_from_zero_bits(params.initial_zero_bits));
         chain.insert_genesis(genesis)?;
         chain.persist()?;
         Ok(chain)
@@ -103,10 +100,7 @@ impl Blockchain {
         let tmp = dir.join("chain.bin.tmp");
         let mut file = BufWriter::new(File::create(&tmp)?);
         let mut height = 0u64;
-        loop {
-            let Some(hash) = self.by_height.get(&height) else {
-                break;
-            };
+        while let Some(hash) = self.by_height.get(&height) {
             let block = &self.blocks.get(hash).unwrap().block;
             let bytes = bincode::serialize(block).map_err(|e| IcldError::Codec(e.to_string()))?;
             file.write_all(&(bytes.len() as u64).to_le_bytes())?;
@@ -125,11 +119,17 @@ impl Blockchain {
         if genesis.header.prev_hash != [0u8; 32] {
             return Err(IcldError::InvalidBlock("genesis prev".into()));
         }
-        if genesis.compute_merkle() != genesis.header.merkle_root {
-            return Err(IcldError::InvalidBlock("genesis merkle".into()));
-        }
         if !genesis.transactions.is_empty() {
             return Err(IcldError::InvalidBlock("genesis must be empty".into()));
+        }
+        let expected_genesis = Block::genesis(
+            &self.params,
+            target_from_zero_bits(self.params.initial_zero_bits),
+        );
+        if genesis.hash() != expected_genesis.hash() {
+            return Err(IcldError::InvalidBlock(
+                "genesis does not match chain params".into(),
+            ));
         }
         let hash = genesis.hash();
         let work = work_for_target(&genesis.header.target);
@@ -177,21 +177,46 @@ impl Blockchain {
 
     pub fn expected_target_for_next(&self) -> Hash256 {
         let tip = self.tip_block();
-        let window_start_height = tip
-            .header
-            .height
+        let child_ts = now_secs().max(tip.header.timestamp);
+        self.expected_target_after(tip, child_ts)
+    }
+
+    fn window_start_timestamp(&self, parent: &Block) -> Result<u64> {
+        let parent_height = parent.header.height;
+        let window_start_height = parent_height
             .saturating_sub(crate::params::DIFFICULTY_WINDOW - 1)
             .max(1);
+        let mut window_ts = parent.header.timestamp;
+        if parent_height >= 1 {
+            let mut h = parent.clone();
+            while h.header.height > window_start_height {
+                h = self
+                    .blocks
+                    .get(&h.header.prev_hash)
+                    .ok_or(IcldError::UnknownParent)?
+                    .block
+                    .clone();
+            }
+            window_ts = h.header.timestamp;
+        }
+        Ok(window_ts)
+    }
+
+    fn expected_target_after(&self, parent: &Block, child_timestamp: u64) -> Hash256 {
         let window_ts = self
-            .get_block_by_height(window_start_height)
-            .map(|b| b.header.timestamp)
-            .unwrap_or(tip.header.timestamp);
-        next_target(
-            tip.header.height,
-            &tip.header.target,
+            .window_start_timestamp(parent)
+            .unwrap_or(parent.header.timestamp);
+        next_target_with_rules(
+            parent.header.height,
+            &parent.header.target,
             window_ts,
-            tip.header.timestamp,
+            parent.header.timestamp,
+            child_timestamp,
             self.params.target_block_time_secs,
+            self.params.retarget_clamp,
+            self.params.emergency_ease_multiple,
+            self.params.hardest_target.as_ref(),
+            self.params.easiest_target.as_ref(),
         )
     }
 
@@ -240,35 +265,7 @@ impl Blockchain {
         if block.header.height > 0 && !check_pow(&block.header) {
             return Err(IcldError::InvalidPow);
         }
-        let expected_target = {
-            let parent_height = parent.block.header.height;
-            let window_start_height = parent_height
-                .saturating_sub(crate::params::DIFFICULTY_WINDOW - 1)
-                .max(1);
-            // Walk this parent path for the window timestamp.
-            let mut window_ts = parent.block.header.timestamp;
-            if parent_height >= 1 {
-                // Find ancestor at window_start_height along this parent path.
-                // Start at height 1 so the genesis wall-clock stamp cannot skew retargets.
-                let mut h = parent.block.clone();
-                while h.header.height > window_start_height {
-                    h = self
-                        .blocks
-                        .get(&h.header.prev_hash)
-                        .ok_or(IcldError::UnknownParent)?
-                        .block
-                        .clone();
-                }
-                window_ts = h.header.timestamp;
-            }
-            next_target(
-                parent_height,
-                &parent.block.header.target,
-                window_ts,
-                parent.block.header.timestamp,
-                self.params.target_block_time_secs,
-            )
-        };
+        let expected_target = self.expected_target_after(&parent.block, block.header.timestamp);
         if block.header.target != expected_target {
             return Err(IcldError::InvalidBlock(
                 "unexpected difficulty target".into(),
@@ -317,7 +314,8 @@ impl Blockchain {
         max_tries: u64,
     ) -> Result<Block> {
         let tip = self.tip_block().clone();
-        let target = self.expected_target_for_next();
+        let timestamp = now_secs().max(tip.header.timestamp);
+        let target = self.expected_target_after(&tip, timestamp);
         // Drop txs that no longer apply, keep order.
         let mut state = self.state().clone();
         let mut included = Vec::new();
@@ -338,7 +336,7 @@ impl Blockchain {
             height: tip.header.height + 1,
             prev_hash: tip.hash(),
             merkle_root: merkle,
-            timestamp: now_secs().max(tip.header.timestamp),
+            timestamp,
             target,
             nonce: 0,
             miner,
@@ -353,6 +351,49 @@ impl Blockchain {
             }
         }
         Err(IcldError::msg("mining did not find a nonce"))
+    }
+
+    pub fn address_history(&self, addr: &Address, limit: usize) -> Vec<serde_json::Value> {
+        let mut out = Vec::new();
+        let mut height = self.height();
+        loop {
+            if let Some(block) = self.get_block_by_height(height) {
+                if height > 0 && block.header.miner == *addr {
+                    out.push(serde_json::json!({
+                        "kind": "coinbase",
+                        "height": height,
+                        "txid": "",
+                        "amount": crate::params::block_reward(height).to_string(),
+                        "counterparty": "",
+                    }));
+                }
+                for tx in block.transactions.iter().rev() {
+                    let from = tx.from_address().ok();
+                    if tx.to == *addr || from == Some(*addr) {
+                        out.push(serde_json::json!({
+                            "kind": "transfer",
+                            "height": height,
+                            "txid": crate::hash::hash_hex(&tx.txid()),
+                            "amount": tx.amount.to_string(),
+                            "fee": tx.fee.to_string(),
+                            "from": from.map(|a| a.to_string()).unwrap_or_default(),
+                            "to": tx.to.to_string(),
+                        }));
+                    }
+                    if out.len() >= limit {
+                        return out;
+                    }
+                }
+                if out.len() >= limit {
+                    return out;
+                }
+            }
+            if height == 0 {
+                break;
+            }
+            height -= 1;
+        }
+        out
     }
 
     pub fn find_tx(&self, txid: &Hash256) -> Option<(u64, Transaction)> {

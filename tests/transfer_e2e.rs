@@ -49,6 +49,7 @@ async fn transfer_between_two_wallets_end_to_end() {
         rpc_addr: "127.0.0.1:0".parse().unwrap(),
         p2p_addr: "127.0.0.1:0".parse().unwrap(),
         peers: vec![],
+        seeds: vec![],
         mine: true,
         miner: Some(miner.address()),
     })

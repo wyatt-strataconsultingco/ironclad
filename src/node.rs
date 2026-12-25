@@ -24,6 +24,7 @@ pub struct NodeConfig {
     pub rpc_addr: SocketAddr,
     pub p2p_addr: SocketAddr,
     pub peers: Vec<String>,
+    pub seeds: Vec<String>,
     pub mine: bool,
     pub miner: Option<Address>,
 }
@@ -140,23 +141,40 @@ pub async fn start(cfg: NodeConfig) -> anyhow::Result<NodeHandle> {
         });
     }
 
-    // Dial configured peers
-    for peer in cfg.peers {
+    // Dial configured peers and DNS/static seeds. Seeds are re-resolved on each pass.
+    let mut dial = cfg.peers.clone();
+    dial.extend(cfg.seeds.clone());
+    if !dial.is_empty() {
         let node = inner.clone();
+        let mut stop = shutdown.subscribe();
         tokio::spawn(async move {
             loop {
-                match tokio::time::timeout(Duration::from_secs(5), TcpStream::connect(&peer)).await
-                {
-                    Ok(Ok(stream)) => {
-                        tracing::info!("connected to peer {peer}");
-                        if let Err(e) = handle_peer(node.clone(), stream, true).await {
-                            tracing::warn!("peer {peer} error: {e}");
-                        }
-                    }
-                    Ok(Err(e)) => tracing::warn!("dial {peer}: {e}"),
-                    Err(_) => tracing::warn!("dial {peer}: timed out"),
+                tokio::select! {
+                    _ = stop.recv() => break,
+                    _ = tokio::time::sleep(Duration::from_secs(2)) => {}
                 }
-                tokio::time::sleep(Duration::from_secs(2)).await;
+                let resolved = crate::config::resolve_endpoints(&dial);
+                for peer in resolved {
+                    let node = node.clone();
+                    tokio::spawn(async move {
+                        match tokio::time::timeout(
+                            Duration::from_secs(5),
+                            TcpStream::connect(&peer),
+                        )
+                        .await
+                        {
+                            Ok(Ok(stream)) => {
+                                tracing::info!("connected to peer {peer}");
+                                if let Err(e) = handle_peer(node, stream, true).await {
+                                    tracing::warn!("peer {peer} error: {e}");
+                                }
+                            }
+                            Ok(Err(e)) => tracing::debug!("dial {peer}: {e}"),
+                            Err(_) => tracing::debug!("dial {peer}: timed out"),
+                        }
+                    });
+                }
+                tokio::time::sleep(Duration::from_secs(20)).await;
             }
         });
     }

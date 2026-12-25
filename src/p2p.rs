@@ -149,7 +149,7 @@ impl SecureConn {
         loop {
             if self.read_buf.len() >= 4 {
                 let len = u32::from_be_bytes(self.read_buf[..4].try_into().unwrap()) as usize;
-                if len < 12 + 16 || len > MAX_FRAME {
+                if !(12 + 16..=MAX_FRAME).contains(&len) {
                     return Err(IcldError::msg("invalid p2p frame length"));
                 }
                 if self.read_buf.len() >= 4 + len {

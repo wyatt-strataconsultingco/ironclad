@@ -15,8 +15,8 @@ and website have **not** been independently audited. Treat every part of this
 project as unaudited testnet software. Do not use it with real funds.
 
 This repository is a working prototype with a local development chain, a CLI
-wallet, automated tests, and a three-node Docker testnet. It is not mainnet
-software.
+wallet, automated tests, a three-node Docker testnet, and a public-testnet
+join path. It is not mainnet software.
 
 ## Design choice: standalone Rust node
 
@@ -79,6 +79,7 @@ Fair launch. Genesis issues nothing.
 | Maximum supply | 21,000,000 ICLD |
 | Initial subsidy | 50 ICLD per block (from height 1) |
 | Halving interval | 210,000 blocks |
+| Public testnet chain id | `icld-testnet-1` |
 | Testnet target spacing | 8 seconds |
 | Dev chain target spacing | 1 second |
 | Minimum fee | 0.0001 ICLD |
@@ -204,6 +205,48 @@ docker compose exec node2 icld-wallet balance --address "$ALICE" --rpc http://12
 
 Stop with `docker compose down`. Add `-v` to wipe chain data.
 
+## Join the public testnet
+
+**TESTNET ONLY. UNAUDITED. No real value.**
+
+Public testnet parameters:
+
+| Field | Value |
+| --- | --- |
+| Chain id | `icld-testnet-1` |
+| Genesis timestamp | `1767225600` (2026-01-01 00:00:00 UTC) |
+| Genesis message | `Ironclad ICLD public testnet icld-testnet-1. Testnet only, unaudited, no real value.` |
+| DNS seed placeholder | `seed.ironclad-testnet.example:30333` |
+| P2P | TCP `30333` |
+| RPC | localhost `8545` |
+
+```bash
+cargo build --release --bins
+./target/release/icld-node --config config/testnet.toml
+```
+
+Or pass seeds and peers on the CLI:
+
+```bash
+./target/release/icld-node \
+  --chain testnet \
+  --data-dir ./data-testnet \
+  --rpc 127.0.0.1:8545 \
+  --p2p 0.0.0.0:30333 \
+  --seeds seed.ironclad-testnet.example:30333
+```
+
+The DNS name is a placeholder. Until it resolves, add a live peer with
+`--peers host:30333`. Difficulty retargets every 16 blocks with a 2× clamp, and
+eases if a block is late, so a chain with few miners can recover after a stall.
+
+One-command Ubuntu install, Oracle Always Free notes, and a Windows +
+Cloudflare Tunnel guide are in [deploy/README.md](deploy/README.md).
+
+The explorer reads node RPC and shows blocks, transactions, addresses, supply,
+and hashrate. The faucet drips 10 tICLD per address and per IP per day on
+`icld-testnet-1` only. Captcha stays off until an operator sets a verify URL.
+
 ## Run the testnet on a single Linux VPS
 
 These steps assume Ubuntu 24.04, a public IPv4 address, and SSH access.
@@ -250,8 +293,8 @@ These steps assume Ubuntu 24.04, a public IPv4 address, and SSH access.
 
    `height` should advance, and node2/node3 should report the same tip.
 
-This VPS layout is still a **private prototype testnet**. It is not a public
-network launch.
+Prefer [deploy/README.md](deploy/README.md) for a public-testnet host. Keep RPC
+on localhost. Testnet coins have no real value.
 
 ## JSON-RPC methods
 
@@ -263,6 +306,9 @@ POST `/` with JSON-RPC 2.0:
 - `icld_sendRawTransaction` `{ "tx": "<bincode hex>" }`
 - `icld_getBlock` `{ "height": 1 }` or `{ "hash": "…" }`
 - `icld_getTransaction` `{ "txid": "…" }`
+- `icld_getBlocks` `{ "from": 0, "limit": 20 }`
+- `icld_getAddress` `{ "address": "icld1…" }`
+- `icld_getNetworkStats`
 
 `GET /health` returns a simple liveness object.
 
@@ -273,13 +319,14 @@ This prototype is **not** ready for a public currency launch. Before mainnet:
 1. Independent cryptography and protocol audit (ML-DSA usage, sighash, PoW,
    difficulty, P2P handshake, RPC).
 2. Legal review (issuance, mining, consumer protection, sanctions, marketing).
-3. A block explorer.
+3. A production explorer with an index, beyond the lightweight testnet explorer.
 4. A GUI wallet with encrypted key storage and hardware-wallet support if
    applicable.
 5. Hardening of ML-KEM P2P: peer identity, eclipse/sybil resistance, and
    connection limits. The hybrid handshake is present; the surrounding network
    stack is still prototype code.
-6. Public seed nodes, DNS seeds, and a documented bootstrapping process.
+6. Live public seed nodes. The repository ships a DNS seed placeholder and a
+   documented bootstrap path.
 7. ASIC-resistant PoW (RandomX or equivalent) with public benchmarks.
 8. Encrypted wallet files, mnemonic backup, and key-derivation standards.
 9. Fee market / DoS limits sized for 3 KiB+ signatures.

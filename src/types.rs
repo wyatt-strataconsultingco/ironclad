@@ -110,14 +110,18 @@ impl Block {
         merkle_root(&ids)
     }
 
-    pub fn genesis(chain_id: &str, target: Hash256) -> Self {
-        let _ = chain_id;
+    pub fn genesis(params: &crate::params::ChainParams, target: Hash256) -> Self {
+        let merkle_root = if params.genesis_message.is_empty() {
+            merkle_root(&[])
+        } else {
+            sha3_256(params.genesis_message.as_bytes())
+        };
         let header = BlockHeader {
             version: BLOCK_VERSION,
             height: 0,
             prev_hash: [0u8; 32],
-            merkle_root: merkle_root(&[]),
-            timestamp: crate::params::GENESIS_TIMESTAMP,
+            merkle_root,
+            timestamp: params.genesis_timestamp,
             target,
             nonce: 0,
             miner: Address::zero(),

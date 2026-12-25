@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Explorer · Ironclad testnet</title>
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="stylesheet" href="/explorer.css" />
+  </head>
+  <body>
+    <div class="banner">Testnet only, unaudited, no real value. ICLD balances on this software are worthless test data.</div>
+    <header>
+      <div class="wrap nav">
+        <a class="brand" href="/"><img src="/logomark.svg" alt="" /><span>IRONCLAD</span></a>
+        <nav>
+          <a href="#/">Overview</a>
+          <a href="#/blocks">Blocks</a>
+          <a id="faucet-link" href="/faucet/">Faucet</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap">
+      <p class="kicker">Public testnet · icld-testnet-1</p>
+      <h1>Block explorer</h1>
+      <p class="lede">Reads the local node JSON-RPC. Testnet coins have no cash value.</p>
+      <form id="search" class="search">
+        <input id="q" placeholder="Block height, block hash, txid, or icld1 address" />
+        <button type="submit">Look up</button>
+      </form>
+      <section id="stats" class="stats"></section>
+      <section id="view"></section>
+    </main>
+    <footer>
+      <div class="wrap">Built to outlast. · Testnet only · unaudited · no real value</div>
+    </footer>
+    <script src="/explorer.js"></script>
+  </body>
+</html>
