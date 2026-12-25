@@ -73,6 +73,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
+          pattern: icld-*
           merge-multiple: true
       - name: Write SHA256SUMS
         run: |
