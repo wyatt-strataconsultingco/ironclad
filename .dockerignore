@@ -1,0 +1,6 @@
+target
+data
+data-*
+.git
+**/*.wallet.json
+docker-data

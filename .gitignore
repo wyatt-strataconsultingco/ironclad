@@ -1,0 +1,11 @@
+/target
+/data
+/data-*
+*.wallet.json
+.icld/
+**/*.icl
+.DS_Store
+docker-data/
+node*-data/
+/tmp
+.env

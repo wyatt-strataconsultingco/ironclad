@@ -1,0 +1,62 @@
+services:
+  node1:
+    build: .
+    container_name: icld-node1
+    environment:
+      CHAIN: testnet
+      DATA_DIR: /data
+      RPC: 0.0.0.0:8545
+      P2P: 0.0.0.0:30333
+      MINE: "1"
+      RUST_LOG: info
+    ports:
+      - "8545:8545"
+      - "30333:30333"
+    volumes:
+      - node1-data:/data
+    restart: unless-stopped
+
+  node2:
+    build: .
+    container_name: icld-node2
+    depends_on:
+      - node1
+    environment:
+      CHAIN: testnet
+      DATA_DIR: /data
+      RPC: 0.0.0.0:8545
+      P2P: 0.0.0.0:30333
+      PEERS: node1:30333
+      MINE: "0"
+      RUST_LOG: info
+    ports:
+      - "8546:8545"
+      - "30334:30333"
+    volumes:
+      - node2-data:/data
+    restart: unless-stopped
+
+  node3:
+    build: .
+    container_name: icld-node3
+    depends_on:
+      - node1
+    environment:
+      CHAIN: testnet
+      DATA_DIR: /data
+      RPC: 0.0.0.0:8545
+      P2P: 0.0.0.0:30333
+      PEERS: node1:30333,node2:30333
+      MINE: "1"
+      RUST_LOG: info
+    ports:
+      - "8547:8545"
+      - "30335:30333"
+    volumes:
+      - node3-data:/data
+    restart: unless-stopped
+
+volumes:
+  node1-data:
+  node2-data:
+  node3-data:
