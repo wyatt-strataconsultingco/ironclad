@@ -2,6 +2,8 @@
 
 Static project site for Ironclad (ICLD). Testnet only, unaudited, no real value.
 
+Brand: see `docs/BRAND.md`. Tagline: Built to outlast.
+
 ## Build
 
 One command from the repository root:

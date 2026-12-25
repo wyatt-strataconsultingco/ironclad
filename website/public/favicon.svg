@@ -1,5 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="12" fill="#12161a"/>
-  <path d="M32 8 L52 18 V34 C52 46 43 54 32 58 C21 54 12 46 12 34 V18 Z" fill="none" stroke="#c4b49a" stroke-width="3"/>
-  <path d="M32 18 V46 M22 28 H42" stroke="#9eb0bc" stroke-width="3" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><defs><mask id="slotmask" maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="180"><rect x="0" y="0" width="120" height="180" fill="#fff"/><path d="M60,44 L60,134" stroke="#000" stroke-width="9" stroke-linecap="round" fill="none"/></mask></defs><rect width="64" height="64" rx="14" fill="#14181C"/><g transform="translate(17.33,10.00) scale(0.2444)"><path d="M60,6 C34,6 12,26 12,54 L12,104 C12,132 32,156 56,172 Q60,175 64,172 C88,156 108,132 108,104 L108,54 C108,26 86,6 60,6 Z" fill="#F5F4F1" mask="url(#slotmask)"/></g></svg>

@@ -285,7 +285,7 @@ worthless test data.
 
 ## Project website
 
-The static site lives in `website/`.
+The static site lives in `website/`. Brand notes are in `docs/BRAND.md`.
 
 ```bash
 ./website/build.sh

@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Ironclad (ICLD) — quantum-safe proof-of-work</title>
+    <title>Ironclad — Built to outlast.</title>
     <meta
       name="description"
-      content="Ironclad is a quantum-safe, fair-launch proof-of-work cryptocurrency prototype. Testnet only, unaudited, no real value."
+      content="Ironclad is a quantum-safe, fair-launch proof-of-work coin. Built to outlast. Testnet only, unaudited, no real value."
     />
     <link rel="icon" href="/favicon.svg" />
     <link rel="stylesheet" href="/src/styles.css" />
@@ -15,7 +15,7 @@
     <div class="banner">Testnet only, unaudited, no real value. ICLD balances on this software are worthless test data.</div>
     <header class="site">
       <div class="wrap nav">
-        <a class="brand" href="/"><img src="/favicon.svg" alt="" /> IRONCLAD <span>ICLD</span></a>
+        <a class="brand" href="/"><img src="/logomark.svg" alt="" /><span class="wordmark">Ironclad</span></a>
         <button class="menu-btn" type="button">Menu</button>
         <nav class="links">
           <a data-page="home" href="/">Home</a>
@@ -30,36 +30,68 @@
 
     <main>
       <section class="hero wrap">
-        <div class="kicker">Layer-1 prototype · ticker ICLD</div>
-        <h1>Ironclad: the quantum-safe, fair-launch proof-of-work coin</h1>
+        <div class="kicker">Ironclad · ICLD</div>
+        <h1 class="tagline">Built to outlast.</h1>
+        <hr class="hero-rule" />
         <p class="lede">
-          Ironclad authenticates accounts with NIST ML-DSA-65, hashes with SHA3-256 and BLAKE3,
-          and issues coins only through mining. There is no premine and no founder allocation.
-          This site documents a working testnet prototype.
+          Ironclad is a quantum-safe, fair-launch proof-of-work coin. It is designed to stay
+          secure, stay fair, and stay simple for a long time. This site documents a working
+          testnet prototype.
         </p>
         <div class="actions">
           <a class="btn primary" href="/whitepaper.html">Read the whitepaper</a>
           <a class="btn" href="/node.html">Run a testnet node</a>
-          <a class="btn" href="/wallet.html">CLI wallet guide</a>
+          <a class="btn" href="/wallet.html">Wallet guide</a>
+        </div>
+      </section>
+
+      <section class="values">
+        <div class="wrap">
+          <div class="kicker">What we stand for</div>
+          <h2>Secure. Fair. Enduring.</h2>
+          <p class="lede">Three values, kept in plain language.</p>
+          <div class="grid three" style="margin-top: 1.6rem">
+            <article class="card">
+              <h3>Secure</h3>
+              <p>
+                Accounts are protected with NIST post-quantum signatures, so a future quantum
+                computer cannot forge a spend the way it could with today’s common coins.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Fair</h3>
+              <p>
+                There is no premine and no founder allocation. Coins enter circulation only
+                when someone mines a valid block.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Enduring</h3>
+              <p>
+                A fixed supply, simple rules, and durable cryptography. The design is meant
+                to last, not to chase a trend.
+              </p>
+            </article>
+          </div>
         </div>
       </section>
 
       <section class="block">
         <div class="wrap">
           <div class="kicker">Why quantum-safe</div>
-          <h2>Classical signatures will not survive a large quantum computer</h2>
+          <h2>Today’s signatures will not last forever</h2>
           <p class="lede">
-            Most coins today sign spends with elliptic-curve algorithms such as ECDSA, Ed25519, or sr25519.
-            Those schemes rest on problems a sufficiently large quantum computer can solve with Shor’s algorithm.
-            Ironclad uses post-quantum signatures for every user-facing account and transaction.
+            Most coins sign payments with elliptic-curve algorithms such as ECDSA, Ed25519, or sr25519.
+            A sufficiently large quantum computer can break those schemes with Shor’s algorithm.
+            Ironclad uses post-quantum signatures for every account and transaction.
           </p>
-          <div class="grid three" style="margin-top: 1.4rem">
+          <div class="grid three" style="margin-top: 1.5rem">
             <article class="card">
               <h3>Shor’s algorithm</h3>
               <p>
-                Shor’s algorithm can recover a classical private key from a public key, or forge a signature,
-                once a cryptographically relevant quantum computer exists. Any coin whose spends depend on
-                ECDSA or Ed25519 would then be exposed, including coins whose public keys are already on chain.
+                Shor’s algorithm can recover a classical private key from a public key, or forge a signature.
+                Any coin whose spends depend on ECDSA or Ed25519 would then be exposed, including coins
+                whose public keys are already on chain.
               </p>
             </article>
             <article class="card">
@@ -73,7 +105,7 @@
             <article class="card">
               <h3>What Ironclad uses</h3>
               <p>
-                Account signatures: NIST ML-DSA-65 (FIPS 204). Node transport: ML-KEM-768 hybrid key exchange
+                Account signatures: NIST ML-DSA-65. Node transport: ML-KEM-768 hybrid key exchange
                 with X25519. Identifiers and Merkle trees: SHA3-256. Prototype proof of work: BLAKE3.
                 No ECDSA, sr25519, or Ed25519 is used for account or transaction authentication.
               </p>
@@ -84,11 +116,11 @@
 
       <section class="block">
         <div class="wrap">
-          <div class="kicker">Tokenomics</div>
-          <h2>Fair launch, capped supply, mining-only issuance</h2>
+          <div class="kicker">Supply</div>
+          <h2>A fair launch, with a hard cap</h2>
           <p class="lede">
-            Genesis pays no reward. Coins enter circulation only as block subsidies and only to the miner
-            who finds the block. Fees move existing coins; they do not mint new ones.
+            Genesis pays no reward. Coins enter circulation only as block subsidies, and only to the miner
+            who finds the block. Fees move existing coins. They do not create new ones.
           </p>
           <div class="stats">
             <div class="stat"><b>21,000,000</b><span>Maximum ICLD supply</span></div>
@@ -98,7 +130,7 @@
           </div>
           <div class="grid two" style="margin-top: 1rem">
             <article class="card">
-              <h3>Emission math</h3>
+              <h3>How issuance works</h3>
               <p>
                 The subsidy halves every 210,000 blocks. The series
                 50 × 210,000 × (1 + 1/2 + 1/4 + …) equals 21,000,000, so the schedule meets the cap.
@@ -108,7 +140,7 @@
             <article class="card">
               <h3>What this is not</h3>
               <p>
-                There is no sale of coins and no treasury allocation. Testnet coins have
+                There is no treasury allocation. Testnet coins have
                 no market and no cash value. This project publishes protocol software.
               </p>
             </article>
@@ -119,7 +151,7 @@
       <section class="block">
         <div class="wrap">
           <div class="kicker">Network status</div>
-          <h2>Prototype testnet, public endpoints coming soon</h2>
+          <h2>A working testnet. Public tools coming soon.</h2>
           <div class="grid three">
             <article class="card">
               <h3>Explorer</h3>
@@ -144,8 +176,8 @@
 
     <footer class="site">
       <div class="wrap foot">
-        <div>Ironclad (ICLD) · project owner Wyatt Peterson · MIT license</div>
-        <div>Testnet only · unaudited · no real value</div>
+        <div class="foot-brand"><img src="/logomark-light.svg" alt="" /><span class="wordmark">Ironclad</span></div>
+        <div>Built to outlast. · Testnet only · unaudited · no real value</div>
       </div>
     </footer>
     <script type="module" src="/src/main.js"></script>
