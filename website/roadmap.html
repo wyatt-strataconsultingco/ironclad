@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Roadmap · Ironclad</title>
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body data-page="roadmap">
+    <div class="banner">Testnet only, unaudited, no real value. ICLD balances on this software are worthless test data.</div>
+    <header class="site">
+      <div class="wrap nav">
+        <a class="brand" href="/"><img src="/favicon.svg" alt="" /> IRONCLAD <span>ICLD</span></a>
+        <button class="menu-btn" type="button">Menu</button>
+        <nav class="links">
+          <a data-page="home" href="/">Home</a>
+          <a data-page="whitepaper" href="/whitepaper.html">Whitepaper</a>
+          <a data-page="node" href="/node.html">Run a node</a>
+          <a data-page="wallet" href="/wallet.html">Wallet</a>
+          <a data-page="roadmap" href="/roadmap.html">Roadmap</a>
+          <a data-page="faq" href="/faq.html">FAQ</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap" style="padding: 2.5rem 0 3rem">
+      <div class="kicker">Sequence</div>
+      <h1>Roadmap</h1>
+      <p class="lede">
+        Work proceeds from a local prototype to a public testnet, then to the remaining
+        mainnet requirements. Dates are not promised.
+      </p>
+      <div class="grid">
+        <article class="card">
+          <h3>1. Local testnet prototype — current</h3>
+          <p>Rust node, ML-DSA-65 wallets, BLAKE3 proof of work, Docker Compose three-node testnet, CLI wallet, and protocol tests.</p>
+        </article>
+        <article class="card">
+          <h3>2. RandomX</h3>
+          <p>Replace prototype BLAKE3 mining with RandomX or another ASIC-resistant proof of work, with public benchmarks.</p>
+        </article>
+        <article class="card">
+          <h3>3. Public testnet</h3>
+          <p>Seed nodes, documented bootstrapping, connection limits, and a longer-running network that outside operators can join.</p>
+        </article>
+        <article class="card">
+          <h3>4. Block explorer</h3>
+          <p>A public explorer for blocks, transactions, and addresses. URL placeholder: <span class="placeholder">Explorer URL TBD</span>.</p>
+        </article>
+        <article class="card">
+          <h3>5. GUI wallet</h3>
+          <p>Encrypted key storage, clearer backup, and a desktop or web wallet that still signs ML-DSA-65 locally.</p>
+        </article>
+        <article class="card">
+          <h3>6. Independent audit</h3>
+          <p>External review of ML-DSA usage, sighash rules, proof of work, difficulty adjustment, P2P handshake, and RPC.</p>
+        </article>
+        <article class="card">
+          <h3>7. Mainnet</h3>
+          <p>Only after the audit, legal review, RandomX, explorer, GUI wallet, seed nodes, and a rehearsed public testnet.</p>
+        </article>
+      </div>
+    </main>
+    <footer class="site">
+      <div class="wrap foot">
+        <div>Ironclad (ICLD) · project owner Wyatt Peterson</div>
+        <div>Testnet only · unaudited · no real value</div>
+      </div>
+    </footer>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

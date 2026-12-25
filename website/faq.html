@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FAQ · Ironclad</title>
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body data-page="faq">
+    <div class="banner">Testnet only, unaudited, no real value. ICLD balances on this software are worthless test data.</div>
+    <header class="site">
+      <div class="wrap nav">
+        <a class="brand" href="/"><img src="/favicon.svg" alt="" /> IRONCLAD <span>ICLD</span></a>
+        <button class="menu-btn" type="button">Menu</button>
+        <nav class="links">
+          <a data-page="home" href="/">Home</a>
+          <a data-page="whitepaper" href="/whitepaper.html">Whitepaper</a>
+          <a data-page="node" href="/node.html">Run a node</a>
+          <a data-page="wallet" href="/wallet.html">Wallet</a>
+          <a data-page="roadmap" href="/roadmap.html">Roadmap</a>
+          <a data-page="faq" href="/faq.html">FAQ</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap paper" style="padding: 2.5rem 0 3rem">
+      <div class="kicker">Questions</div>
+      <h1>FAQ</h1>
+
+      <h2>Is this mainnet?</h2>
+      <p>No. The current software is a testnet prototype. It is unaudited. Balances have no real value.</p>
+
+      <h2>What makes Ironclad quantum-safe?</h2>
+      <p>
+        User accounts and transactions are signed with NIST ML-DSA-65. Node links use an ML-KEM-768
+        hybrid handshake. Hashes are SHA3-256 and BLAKE3. Classical elliptic-curve signatures are
+        not used for account authentication.
+      </p>
+
+      <h2>Was there a premine or founder allocation?</h2>
+      <p>No. Genesis issues zero coins. The only issuance is the mining subsidy, which starts at 50 ICLD and halves every 210,000 blocks.</p>
+
+      <h2>Why not Substrate?</h2>
+      <p>
+        Substrate account IDs and default signatures assume 32-byte classical keys. ML-DSA-65 keys
+        and signatures are much larger, and Substrate’s production consensus is proof of stake.
+        The prototype is a standalone Rust node so the post-quantum path stays small enough to read and test.
+      </p>
+
+      <h2>Why BLAKE3 instead of RandomX?</h2>
+      <p>
+        RandomX is the preferred ASIC-resistant algorithm for a later network. It needs a large
+        memory dataset and a C++ build. BLAKE3 is acceptable for this prototype and is documented as such.
+      </p>
+
+      <h2>How do I get testnet coins?</h2>
+      <p>
+        Mine them, or receive a transfer from a miner. A public faucet is not live yet.
+        Faucet URL: <span class="placeholder">Faucet URL TBD</span>.
+      </p>
+
+      <h2>Where can I watch the chain?</h2>
+      <p>A public explorer is not live yet. Explorer URL: <span class="placeholder">Explorer URL TBD</span>.</p>
+
+      <h2>Where are announcements posted?</h2>
+      <p>X handle TBD, probably <span class="placeholder">@IroncladICLD</span>.</p>
+
+      <h2>Is ICLD offered for sale?</h2>
+      <p>
+        No. This project publishes protocol software. There is no official market, and
+        testnet balances have no cash value.
+      </p>
+
+      <h2>Who owns the project?</h2>
+      <p>The project owner is Wyatt Peterson. The software is MIT licensed.</p>
+    </main>
+    <footer class="site">
+      <div class="wrap foot">
+        <div>Ironclad (ICLD) · project owner Wyatt Peterson</div>
+        <div>Testnet only · unaudited · no real value</div>
+      </div>
+    </footer>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

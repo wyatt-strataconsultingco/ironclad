@@ -283,6 +283,17 @@ This prototype is **not** ready for a public currency launch. Before mainnet:
 Until those items are done, treat every ICLD balance on this software as
 worthless test data.
 
+## Project website
+
+The static site lives in `website/`.
+
+```bash
+./website/build.sh
+```
+
+Deploy the contents of `website/dist` to any static host. See `website/README.md`.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
+

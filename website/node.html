@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Run a node · Ironclad</title>
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body data-page="node">
+    <div class="banner">Testnet only, unaudited, no real value. ICLD balances on this software are worthless test data.</div>
+    <header class="site">
+      <div class="wrap nav">
+        <a class="brand" href="/"><img src="/favicon.svg" alt="" /> IRONCLAD <span>ICLD</span></a>
+        <button class="menu-btn" type="button">Menu</button>
+        <nav class="links">
+          <a data-page="home" href="/">Home</a>
+          <a data-page="whitepaper" href="/whitepaper.html">Whitepaper</a>
+          <a data-page="node" href="/node.html">Run a node</a>
+          <a data-page="wallet" href="/wallet.html">Wallet</a>
+          <a data-page="roadmap" href="/roadmap.html">Roadmap</a>
+          <a data-page="faq" href="/faq.html">FAQ</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap" style="padding: 2.5rem 0 3rem">
+      <div class="kicker">Operators</div>
+      <h1>Run a node and mine on testnet</h1>
+      <p class="lede">
+        The repository ships a three-node Docker Compose testnet. Two nodes mine. One node only
+        validates and syncs. This is a private prototype network, not a public launch.
+      </p>
+
+      <h2>Requirements</h2>
+      <ul>
+        <li>Linux x86_64</li>
+        <li>Docker Engine and Docker Compose</li>
+        <li>Git, to clone the repository</li>
+      </ul>
+
+      <h2>Start the three-node testnet</h2>
+      <pre><code>git clone https://origin.cursor.com/git/wyatt-giroux/ironclad.git
+cd ironclad
+docker compose up --build</code></pre>
+      <table>
+        <thead><tr><th>Service</th><th>Role</th><th>Host RPC</th><th>Host P2P</th></tr></thead>
+        <tbody>
+          <tr><td>node1</td><td>miner</td><td>127.0.0.1:8545</td><td>30333</td></tr>
+          <tr><td>node2</td><td>full node</td><td>127.0.0.1:8546</td><td>30334</td></tr>
+          <tr><td>node3</td><td>miner</td><td>127.0.0.1:8547</td><td>30335</td></tr>
+        </tbody>
+      </table>
+
+      <h2>Inspect mining and send a transfer</h2>
+      <pre><code>docker compose exec node1 icld-wallet address --wallet /data/miner.wallet.json
+
+MINER=$(docker compose exec -T node1 icld-wallet address --wallet /data/miner.wallet.json)
+docker compose exec node1 icld-wallet keygen --out /tmp/alice.wallet.json
+ALICE=$(docker compose exec -T node1 icld-wallet address --wallet /tmp/alice.wallet.json)
+docker compose exec node1 icld-wallet transfer \
+  --wallet /data/miner.wallet.json \
+  --to "$ALICE" \
+  --amount 1 \
+  --rpc http://127.0.0.1:8545
+
+docker compose exec node2 icld-wallet balance --address "$ALICE" --rpc http://127.0.0.1:8545</code></pre>
+
+      <h2>Single Linux VPS</h2>
+      <p>These steps assume Ubuntu 24.04 and SSH access.</p>
+      <pre><code>sudo apt-get update
+sudo apt-get install -y docker.io docker-compose-v2 git
+sudo usermod -aG docker "$USER"
+# log out and back in
+
+git clone https://origin.cursor.com/git/wyatt-giroux/ironclad.git
+cd ironclad
+docker compose up --build -d
+docker compose ps
+docker compose logs -f node1</code></pre>
+      <p>
+        Keep RPC on localhost and use an SSH tunnel unless you deliberately intend to publish it:
+      </p>
+      <pre><code>ssh -L 8545:127.0.0.1:8545 user@vps</code></pre>
+      <p>
+        If you later expose P2P, allow TCP 30333–30335 and leave RPC firewalled. Watch sync with:
+      </p>
+      <pre><code>curl -s http://127.0.0.1:8545 -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"icld_getChainInfo","params":{}}'</code></pre>
+
+      <h2>Local development chain without Docker</h2>
+      <pre><code>cargo build --bins
+./target/debug/icld-wallet keygen --out miner.wallet.json
+./target/debug/icld-node \
+  --chain dev \
+  --data-dir ./data-dev \
+  --rpc 127.0.0.1:8545 \
+  --p2p 127.0.0.1:30333 \
+  --mine \
+  --miner-wallet miner.wallet.json</code></pre>
+      <p class="notice">
+        Mining on this prototype uses BLAKE3 proof of work. RandomX is a later roadmap item.
+        Testnet coins have no real value.
+      </p>
+    </main>
+    <footer class="site">
+      <div class="wrap foot">
+        <div>Ironclad (ICLD) · project owner Wyatt Peterson</div>
+        <div>Testnet only · unaudited · no real value</div>
+      </div>
+    </footer>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

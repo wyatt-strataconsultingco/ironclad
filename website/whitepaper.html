@@ -1,0 +1,636 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Whitepaper · Ironclad (ICLD)</title>
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body data-page="whitepaper">
+    <div class="banner">Testnet only, unaudited, no real value. ICLD balances on this software are worthless test data.</div>
+    <header class="site">
+      <div class="wrap nav">
+        <a class="brand" href="/"><img src="/favicon.svg" alt="" /> IRONCLAD <span>ICLD</span></a>
+        <button class="menu-btn" type="button">Menu</button>
+        <nav class="links">
+          <a data-page="home" href="/">Home</a>
+          <a data-page="whitepaper" href="/whitepaper.html">Whitepaper</a>
+          <a data-page="node" href="/node.html">Run a node</a>
+          <a data-page="wallet" href="/wallet.html">Wallet</a>
+          <a data-page="roadmap" href="/roadmap.html">Roadmap</a>
+          <a data-page="faq" href="/faq.html">FAQ</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="wrap paper" style="padding: 2.5rem 0 3.5rem">
+      <div class="kicker">Technical paper · prototype</div>
+      <h1>Ironclad: a quantum-safe, fair-launch proof-of-work ledger</h1>
+      <p class="muted">
+        Protocol description of the Ironclad (ICLD) testnet prototype. Project owner: Wyatt Peterson.
+        This paper describes the software in this repository. It is not an offer, a sale, or a claim
+        that the network is ready for mainnet.
+      </p>
+      <p class="notice">
+        Testnet only, unaudited, no real value. The cryptographic libraries used here have not been
+        independently audited as part of this project. Do not treat ICLD balances as money.
+      </p>
+
+      <nav class="toc">
+        <strong>Contents</strong>
+        <ol>
+          <li><a href="#abstract">Abstract</a></li>
+          <li><a href="#threat">Quantum threat model</a></li>
+          <li><a href="#goals">Design goals and non-goals</a></li>
+          <li><a href="#why-rust">Why a standalone Rust node</a></li>
+          <li><a href="#crypto">Cryptographic primitives</a></li>
+          <li><a href="#accounts">Accounts, keys, and addresses</a></li>
+          <li><a href="#tx">Transactions</a></li>
+          <li><a href="#blocks">Blocks, Merkle trees, and state</a></li>
+          <li><a href="#consensus">Proof of work and difficulty</a></li>
+          <li><a href="#tokenomics">Tokenomics and fair launch</a></li>
+          <li><a href="#p2p">Peer-to-peer transport</a></li>
+          <li><a href="#node">Node, RPC, and wallet</a></li>
+          <li><a href="#security">Security considerations</a></li>
+          <li><a href="#prototype">Prototype limits</a></li>
+          <li><a href="#mainnet">Requirements before mainnet</a></li>
+        </ol>
+      </nav>
+
+      <h2 id="abstract">1. Abstract</h2>
+      <p>
+        Ironclad is a Layer-1 ledger whose user-facing authentication is entirely post-quantum.
+        Every spend is signed with NIST ML-DSA-65, as specified in FIPS 204. Addresses are derived
+        from a SHA3-256 hash of the ML-DSA public key. Blocks are ordered by proof of work.
+        The prototype mines with BLAKE3; a later network is expected to move to RandomX or another
+        ASIC-resistant algorithm. Issuance is a Bitcoin-style subsidy with a 21,000,000 ICLD cap,
+        a 50 ICLD initial reward, and a halving every 210,000 blocks. Genesis pays nothing.
+        There is no premine and no founder allocation.
+      </p>
+      <p>
+        The reference implementation is a from-scratch Rust node, a command-line wallet, and a
+        three-node Docker testnet. Node links use a hybrid ML-KEM-768 and X25519 handshake, then
+        ChaCha20-Poly1305. The system is a working prototype: it produces blocks, verifies
+        post-quantum signatures, and transfers value between wallets. It is not audited and not
+        a public currency.
+      </p>
+
+      <h2 id="threat">2. Quantum threat model</h2>
+      <p>
+        Two quantum algorithms dominate the threat to deployed public-key systems.
+      </p>
+      <p>
+        <strong>Shor’s algorithm</strong> solves integer factorization and discrete logarithms in
+        polynomial time on a sufficiently large quantum computer. ECDSA, Ed25519, sr25519, RSA,
+        and finite-field Diffie-Hellman all depend on those problems. A ledger that authorizes
+        spends with those signatures would allow an attacker who can run Shor’s algorithm to
+        recover private keys from public keys, or to forge signatures. For coins that publish
+        public keys on chain, the exposure is not limited to future spends. Historical outputs
+        and reused addresses become recoverable as well.
+      </p>
+      <p>
+        <strong>Grover’s algorithm</strong> does not break hashes the way Shor breaks elliptic
+        curves. It reduces the cost of unstructured search, which effectively halves the security
+        level of a hash or symmetric key. A 256-bit hash still leaves about 128 bits of Grover
+        security, which is the usual design target. Ironclad therefore uses 256-bit SHA3-256 for
+        identifiers and Merkle trees, and 256-bit BLAKE3 for prototype proof of work.
+      </p>
+      <p>
+        A second, nearer-term concern is <em>harvest now, decrypt later</em>. An adversary can
+        record classical key exchange today and decrypt it later if the classical half falls.
+        Ironclad’s peer transport therefore combines ML-KEM-768 with X25519. The session remains
+        protected if either half holds. Account authentication does not use X25519.
+      </p>
+      <p>
+        Ironclad does not claim that a cryptographically relevant quantum computer exists today.
+        It claims that a new proof-of-work ledger can choose NIST post-quantum signatures from
+        genesis, so that users are not asked to migrate later under emergency conditions.
+      </p>
+
+      <h2 id="goals">3. Design goals and non-goals</h2>
+      <p>The prototype is built around these goals:</p>
+      <ul>
+        <li>ML-DSA-65 for every account and transaction signature.</li>
+        <li>No ECDSA, sr25519, or Ed25519 in user-facing authentication.</li>
+        <li>Addresses derived from a hash of the ML-DSA public key.</li>
+        <li>SHA3-256 and BLAKE3, both 256-bit.</li>
+        <li>Proof of work with difficulty adjustment.</li>
+        <li>Fair launch: zero premine, no founder allocation, genesis reward of zero.</li>
+        <li>A capped supply with a published halving schedule.</li>
+        <li>A runnable local testnet and a CLI wallet.</li>
+      </ul>
+      <p>The prototype does not attempt to provide:</p>
+      <ul>
+        <li>A public mainnet, exchange listing, or market.</li>
+        <li>Smart contracts or a general virtual machine.</li>
+        <li>A GUI wallet, explorer, or faucet.</li>
+        <li>An independent audit or a legal opinion.</li>
+        <li>RandomX mining, encrypted wallet files, or mnemonic standards.</li>
+      </ul>
+
+      <h2 id="why-rust">4. Why a standalone Rust node</h2>
+      <p>
+        An earlier design sketch preferred the Polkadot SDK, also called Substrate, as a solo
+        chain. That path was rejected for this prototype for two concrete reasons.
+      </p>
+      <p>
+        First, Substrate account identifiers and the default <code>MultiSignature</code> types
+        assume 32-byte classical keys. ML-DSA-65 public keys are 1,952 bytes. ML-DSA-65
+        signatures are 3,309 bytes. Replacing that through <code>sp-core</code>,
+        <code>frame-system</code>, balances, and transaction payment is a fork of the SDK, not a
+        configuration change.
+      </p>
+      <p>
+        Second, Substrate’s production consensus is Aura or BABE with GRANDPA, which is proof of
+        stake. Ironclad is a proof-of-work chain. Building PoW on top of a classical account
+        stack would still leave the signature problem unsolved.
+      </p>
+      <p>
+        A lean Rust node keeps the post-quantum authentication path small enough to read, test,
+        and later audit. The implementation lives in one crate with two binaries:
+        <code>icld-node</code> and <code>icld-wallet</code>.
+      </p>
+
+      <h2 id="crypto">5. Cryptographic primitives</h2>
+      <h3>5.1 ML-DSA-65</h3>
+      <p>
+        ML-DSA is the Module-Lattice Digital Signature Algorithm standardized in FIPS 204.
+        Ironclad uses parameter set ML-DSA-65, NIST security category 3, which the RustCrypto
+        documentation describes as the recommended balance of security and performance.
+        The implementation is the maintained RustCrypto <code>ml-dsa</code> crate, not the
+        retired PQClean code.
+      </p>
+      <p>Sizes used by the protocol:</p>
+      <table>
+        <thead><tr><th>Object</th><th>Length</th></tr></thead>
+        <tbody>
+          <tr><td>Seed / secret serialization</td><td>32 bytes</td></tr>
+          <tr><td>Public key</td><td>1,952 bytes</td></tr>
+          <tr><td>Signature</td><td>3,309 bytes</td></tr>
+        </tbody>
+      </table>
+      <p>
+        Wallets store the 32-byte seed. The signing key is reconstructed with
+        <code>SigningKey::from_seed</code>. Verification decodes the public key and signature
+        and rejects malformed encodings. Tests cover a valid signature, a tampered payload, and
+        a signature produced by the wrong key.
+      </p>
+      <h3>5.2 Hashes</h3>
+      <p>
+        SHA3-256 is used for addresses, transaction ids, block hashes, and Merkle trees.
+        BLAKE3-256 is used for prototype proof of work. Both outputs are 256 bits.
+      </p>
+      <h3>5.3 ML-KEM-768</h3>
+      <p>
+        ML-KEM is the Module-Lattice Key Encapsulation Mechanism standardized in FIPS 203.
+        Ironclad uses ML-KEM-768, category 3, through the RustCrypto <code>ml-kem</code> crate.
+        Encapsulation keys are 1,184 bytes. Ciphertexts are 1,088 bytes. Shared secrets are
+        32 bytes. ML-KEM is used only for node transport.
+      </p>
+
+      <h2 id="accounts">6. Accounts, keys, and addresses</h2>
+      <p>
+        Ironclad uses an account model. Each account stores a balance in sparks and a nonce.
+        One ICLD equals 100,000,000 sparks.
+      </p>
+      <p>
+        A wallet generates 32 random bytes and treats them as an ML-DSA seed. The public key is
+        the FIPS 204 encoding of the verifying key. The address is:
+      </p>
+      <pre><code>digest  = SHA3-256("ICLD-ADDR-v1" || public_key)
+address = "icld1" || hex(digest) || hex(SHA3-256(digest)[0..4])</code></pre>
+      <p>
+        The domain separator prevents a raw public-key hash from colliding with other protocol
+        hashes. The checksum catches typing errors. Address parsing rejects a wrong prefix,
+        wrong length, or bad checksum. Public keys that do not decode as ML-DSA-65 are rejected
+        before an address is accepted.
+      </p>
+      <p>
+        The zero address is reserved for genesis. A block that pays a subsidy or fees must name
+        a non-zero miner address.
+      </p>
+
+      <h2 id="accounts-more">6.1 Key generation and wallet files</h2>
+      <p>
+        Key generation draws 32 bytes from the operating system CSPRNG and stores them as
+        <code>seed_hex</code> in a JSON wallet file. The same file also records
+        <code>algorithm: ML-DSA-65</code>, the public key hex, and the derived address.
+        Loading a wallet reconstructs the signing key from the seed. A file that names
+        any other algorithm is rejected. The CLI transfer path signs with the key
+        derived from that seed.
+      </p>
+      <p>
+        The prototype does not encrypt the seed, derive it from a mnemonic, or support
+        hardware devices. Those controls belong on the GUI-wallet roadmap. Until then,
+        a copied wallet file is a complete spend authority for that testnet account.
+      </p>
+      <p>
+        Address display is long because the digest is a full 32-byte SHA3-256 output,
+        not a 20-byte truncation. The extra length is intentional. Grover search against
+        a 160-bit address hash would leave a smaller margin than a 256-bit digest.
+        Wallets should copy addresses rather than retype them, and should still check
+        the 4-byte checksum.
+      </p>
+
+      <h2 id="tx">7. Transactions</h2>
+      <p>A transaction contains:</p>
+      <ul>
+        <li><code>chain_id</code> — binds the signature to one network</li>
+        <li><code>to</code> — recipient address</li>
+        <li><code>amount</code> — sparks, must be positive</li>
+        <li><code>fee</code> — sparks, at least 10,000 (0.0001 ICLD)</li>
+        <li><code>nonce</code> — sender’s next account nonce</li>
+        <li><code>public_key</code> — sender ML-DSA-65 public key</li>
+        <li><code>signature</code> — ML-DSA-65 signature</li>
+      </ul>
+      <p>The signed payload is the canonical byte string:</p>
+      <pre><code>"ICLD-TX-v1"
+|| u16_le(len(chain_id)) || chain_id
+|| to[32]
+|| amount_le_u128
+|| fee_le_u128
+|| nonce_le_u64
+|| u32_le(len(public_key)) || public_key</code></pre>
+      <p>
+        The transaction id is SHA3-256 of the signed payload followed by the length-prefixed
+        signature. Binding <code>chain_id</code> into the payload prevents a testnet signature
+        from being replayed on a later network that uses a different identifier.
+      </p>
+      <p>A node accepts a transaction into the mempool only if:</p>
+      <ul>
+        <li>the chain id matches;</li>
+        <li>the public key decodes and the signature verifies;</li>
+        <li>the derived sender address has the expected nonce, after pending mempool spends;</li>
+        <li>the balance covers amount plus fee;</li>
+        <li>the fee meets the minimum.</li>
+      </ul>
+      <p>
+        Self-sends are allowed. A tampered amount, fee, recipient, or nonce invalidates the
+        signature. A signature from a different key fails verification. Both cases are covered
+        by the repository tests.
+      </p>
+
+      <h2 id="blocks">8. Blocks, Merkle trees, and state</h2>
+      <p>A block header is encoded as:</p>
+      <pre><code>"ICLDBK01"
+|| version_le_u32
+|| height_le_u64
+|| prev_hash[32]
+|| merkle_root[32]
+|| timestamp_le_u64
+|| target[32]
+|| nonce_le_u64
+|| miner[32]</code></pre>
+      <p>
+        The block hash is SHA3-256 of that encoding. The Merkle root is a binary SHA3-256 tree
+        over transaction ids. An empty transaction list hashes to SHA3-256 of the empty string.
+        An odd leaf is duplicated, as in Bitcoin.
+      </p>
+      <p>
+        Genesis is height 0, previous hash zero, no transactions, miner address zero, and
+        subsidy zero. Its timestamp is fixed at 2026-01-01 00:00:00 UTC so every node builds
+        the same genesis. Genesis is exempt from proof of work. Every later block must satisfy
+        proof of work.
+      </p>
+      <p>Validation of a non-genesis block requires:</p>
+      <ul>
+        <li>known parent, height equal to parent height plus one;</li>
+        <li>timestamp not earlier than the parent and not more than two hours in the future;</li>
+        <li>Merkle root matching the transaction list;</li>
+        <li>BLAKE3 proof of work meeting the header target;</li>
+        <li>target equal to the value required by the difficulty rule;</li>
+        <li>every transaction valid against the parent state, applied in order;</li>
+        <li>miner credit of subsidy plus fees, without exceeding the supply cap.</li>
+      </ul>
+      <p>
+        The prototype stores every accepted block in memory, indexes side chains, and selects
+        the tip with the greatest cumulative work. Equal work prefers the lexicographically
+        smaller hash. Canonical blocks are persisted to <code>chain.bin</code> and replayed on
+        restart.
+      </p>
+      <p>
+        A block may include at most 128 user transactions. That bound exists because each
+        ML-DSA signature is already more than 3 KiB. A full block of maximum-size spends
+        is on the order of half a megabyte before framing overhead. That is acceptable
+        for a prototype and is one reason a later fee market and relay policy must be
+        sized for post-quantum objects rather than for 64-byte classical signatures.
+      </p>
+      <h3>8.1 State transition</h3>
+      <p>
+        Applying a transaction subtracts <code>amount + fee</code> from the sender,
+        increments the sender nonce, and adds <code>amount</code> to the recipient.
+        Fees are not credited during the per-transaction step. After every transaction
+        in the block has been applied, the miner receives <code>subsidy + fees</code>.
+        This order keeps fee accounting in one place and prevents a miner from being
+        paid twice.
+      </p>
+      <p>
+        If any transaction fails, the block is rejected and the parent state is left
+        unchanged. The mempool is a separate staging area. A newly received transaction
+        is checked against confirmed state plus earlier pending spends from the same
+        sender. After a block connects, included transactions leave the mempool and the
+        remaining pool is revalidated.
+      </p>
+      <h3>8.2 Reorganization</h3>
+      <p>
+        Each stored block keeps the post-state that results from applying it to its
+        parent. When a side chain accumulates more work than the current tip, the node
+        rebuilds the canonical height index along the new path. Balances and nonces
+        then come from the new tip state. The mempool then drops transactions that no
+        longer apply. The prototype does not automatically restore transactions that
+        were confirmed only on the losing branch.
+      </p>
+
+      <h2 id="consensus">9. Proof of work and difficulty</h2>
+      <p>
+        For a candidate header, the miner searches a 64-bit nonce until
+        BLAKE3-256(header encoding) is less than or equal to the 256-bit target, interpreted
+        as a big-endian integer. The target is stored in the header so every verifier can
+        check the same inequality.
+      </p>
+      <p>
+        Testnet starts at 22 leading zero bits and targets an 8-second block interval. The
+        development chain starts easier and targets 1 second. These spacings are prototype
+        parameters. A later mainnet can keep the emission math and change spacing and the
+        proof-of-work function.
+      </p>
+      <p>
+        Difficulty retargets when the next height is a multiple of 16. The node measures
+        elapsed time from the window-start block to the parent and compares it with
+        <code>16 × target_spacing</code>. The new target is
+        <code>old_target × actual / expected</code>, with the measured interval clamped to
+        between one quarter and four times the expected interval. The window start is at
+        least height 1 so the fixed genesis timestamp cannot skew the first retarget.
+      </p>
+      <p>
+        Work for a target is approximated from the high 128 bits of the target. Fork choice
+        follows cumulative work, not height alone.
+      </p>
+      <p>
+        BLAKE3 is fast on general-purpose CPUs and is acceptable for this prototype. It is not
+        the intended long-term mining algorithm. RandomX is memory-hard and ASIC-resistant,
+        and it is the preferred next consensus change. Until that change, testnet mining is a
+        functional demonstration of block production, not a claim of long-term mining fairness
+        against specialized hardware.
+      </p>
+      <h3>9.1 Why proof of work</h3>
+      <p>
+        Proof of work gives Ironclad an issuance path that does not require a pre-funded
+        validator set. Anyone who can evaluate the hash function can mine. Combined with
+        a zero-issuance genesis, that is the fair-launch mechanism: coins appear only
+        when a valid block is found, and they appear only in the miner account named by
+        that block.
+      </p>
+      <p>
+        Proof of work also gives an objective fork choice. Nodes do not vote on history.
+        They follow the valid chain with the most accumulated work. A later RandomX
+        deployment would keep the same fork-choice rule and replace only the function
+        that defines a valid nonce.
+      </p>
+      <h3>9.2 Testnet parameters</h3>
+      <table>
+        <thead><tr><th>Network</th><th>Chain id</th><th>Target spacing</th><th>Initial zero bits</th></tr></thead>
+        <tbody>
+          <tr><td>Development</td><td><code>ironclad-dev</code></td><td>1 second</td><td>12</td></tr>
+          <tr><td>Testnet</td><td><code>ironclad-testnet-1</code></td><td>8 seconds</td><td>22</td></tr>
+        </tbody>
+      </table>
+      <p>
+        These values exist so a laptop can produce blocks quickly enough to test wallets
+        and sync. They are not mainnet parameters. Difficulty is expected to move after
+        the first retarget window as miners join or leave.
+      </p>
+
+      <h2 id="tokenomics">10. Tokenomics and fair launch</h2>
+      <table>
+        <thead><tr><th>Parameter</th><th>Value</th></tr></thead>
+        <tbody>
+          <tr><td>Ticker</td><td>ICLD</td></tr>
+          <tr><td>Decimals</td><td>8</td></tr>
+          <tr><td>Maximum supply</td><td>21,000,000 ICLD</td></tr>
+          <tr><td>Initial subsidy</td><td>50 ICLD from height 1</td></tr>
+          <tr><td>Halving interval</td><td>210,000 blocks</td></tr>
+          <tr><td>Genesis issuance</td><td>0</td></tr>
+          <tr><td>Premine</td><td>none</td></tr>
+          <tr><td>Founder allocation</td><td>none</td></tr>
+          <tr><td>Minimum fee</td><td>0.0001 ICLD</td></tr>
+        </tbody>
+      </table>
+      <p>
+        The subsidy at height <code>h ≥ 1</code> is <code>50 >> floor((h − 1) / 210000)</code>
+        ICLD, until the shift exhausts the integer reward. The infinite series of halvings
+        sums to 21,000,000 ICLD. The node tracks issued subsidy and rejects a block that would
+        exceed the cap.
+      </p>
+      <p>
+        Fees are paid to the miner of the including block. Fees do not create new coins.
+        There is no treasury, no developer tax, and no locked allocation. At the testnet
+        spacing of 8 seconds, one 210,000-block epoch is about 19.4 days. That compressed
+        calendar is a testnet convenience. It is not a promise about mainnet timing.
+      </p>
+      <p>
+        This paper describes protocol software. Testnet ICLD is worthless test data.
+      </p>
+      <h3>10.1 Worked emission examples</h3>
+      <p>
+        Height 0 issues nothing. Heights 1 through 210,000 pay 50 ICLD each, for
+        10,500,000 ICLD. The next 210,000 blocks pay 25 ICLD each, for 5,250,000 ICLD.
+        The following epoch pays 12.5 ICLD, and so on. Because each epoch pays half of
+        the previous epoch, the infinite sum is twice the first epoch: 21,000,000 ICLD.
+      </p>
+      <p>
+        Integer halving eventually reaches a zero subsidy. After that point, miners
+        receive only fees. The cap is therefore both a schedule identity and a consensus
+        check. A block that would push issued subsidy above 21,000,000 ICLD is invalid.
+      </p>
+      <h3>10.2 What fair launch means here</h3>
+      <p>
+        Fair launch, in this design, means three consensus facts. Genesis creates no
+        spendable balance. No key is hard-coded as a privileged payee. The only mint
+        operation is the block subsidy, and the subsidy is paid to the miner address
+        written in the header of a valid proof-of-work block. Anyone can generate a
+        miner address with the same wallet software used for ordinary transfers.
+      </p>
+
+      <h2 id="p2p">11. Peer-to-peer transport</h2>
+      <p>Each node listens on a TCP port and dials configured peers. The handshake is:</p>
+      <ol>
+        <li>The initiator sends the 12-byte magic <code>ICLD-KEM-v1\n</code>, then an ML-KEM-768 encapsulation key concatenated with an X25519 public key.</li>
+        <li>The responder encapsulates to that ML-KEM key, generates its own X25519 key, and returns the ML-KEM ciphertext concatenated with the X25519 public key.</li>
+        <li>Both sides compute the ML-KEM shared secret and the X25519 shared secret, reject an all-zero X25519 result, and derive ChaCha20-Poly1305 keys from SHA3-256 of a domain string and both secrets.</li>
+      </ol>
+      <p>
+        After the handshake, messages are length-prefixed AEAD frames. Nonces are counters.
+        The receive path buffers partial reads so a cancelled read cannot desynchronize the
+        frame parser. Messages include Hello, GetBlocks, Blocks, NewBlock, NewTx, Ping, and
+        Pong.
+      </p>
+      <p>
+        On Hello, nodes check chain id and genesis hash. A node that is behind, or that sees
+        a different tip at the same height, requests blocks and can reorganize onto a
+        heavier valid chain. This gossip layer is sufficient for a local three-node testnet.
+        It does not yet provide peer identity, eclipse resistance, or connection limits
+        suitable for a public network.
+      </p>
+      <h3>11.1 Why a hybrid handshake</h3>
+      <p>
+        ML-KEM protects the session against a future quantum adversary. X25519 protects
+        the session if a flaw is later found in the ML-KEM implementation or parameters.
+        The combined secret is hashed, not used raw. Directional keys are then derived
+        so that initiator-to-responder traffic and responder-to-initiator traffic do not
+        share a ChaCha20-Poly1305 key.
+      </p>
+      <p>
+        X25519 is a classical elliptic-curve primitive. It is confined to transport.
+        A break of X25519 would not by itself forge an ML-DSA spend. A break of ML-KEM
+        would not by itself forge a spend either, because spends do not use the KEM.
+        The two layers fail independently.
+      </p>
+      <h3>11.2 Sync behavior</h3>
+      <p>
+        A joining node announces its height and tip. If the peer is ahead, the joining
+        node requests blocks from its own height plus one, in batches of up to 64.
+        If the tips differ at equal height, the node requests from height 1 so a
+        competing fork can be indexed. Full batches trigger another request. This is
+        enough for the Docker testnet, where three nodes share a bridge network and
+        two of them mine.
+      </p>
+
+      <h2 id="node">12. Node, RPC, and wallet</h2>
+      <p>
+        <code>icld-node</code> opens or creates a chain database, serves JSON-RPC, accepts
+        P2P connections, and optionally mines. Mining snapshots the tip, searches nonces off
+        the RPC lock, and discards a candidate if the tip moved.
+      </p>
+      <p>JSON-RPC methods:</p>
+      <ul>
+        <li><code>icld_getChainInfo</code></li>
+        <li><code>icld_getBalance</code></li>
+        <li><code>icld_getNonce</code></li>
+        <li><code>icld_sendRawTransaction</code></li>
+        <li><code>icld_getBlock</code></li>
+        <li><code>icld_getTransaction</code></li>
+      </ul>
+      <p>
+        <code>GET /health</code> returns a liveness object. The wallet talks to RPC, but
+        signing stays on the client. The Docker testnet starts three nodes: two miners and
+        one validating node. Miners write a wallet into their data volume on first start.
+      </p>
+      <p>
+        The repository tests verify ML-DSA acceptance and rejection, mining and reward
+        accounting, rejection of a broken nonce, and an end-to-end transfer between two
+        wallets through a mining node.
+      </p>
+      <h3>12.1 Operator surfaces</h3>
+      <p>
+        A development node is started with <code>--chain dev</code>. The Docker testnet
+        uses <code>--chain testnet</code>. Mining requires <code>--mine</code> and either
+        <code>--miner-wallet</code> or <code>--miner-address</code>. Data directories
+        hold <code>chain.bin</code>. Compose maps RPC ports 8545, 8546, and 8547 on the
+        host and P2P ports 30333, 30334, and 30335.
+      </p>
+      <p>
+        The wallet commands are <code>keygen</code>, <code>address</code>,
+        <code>balance</code>, <code>transfer</code>, and <code>info</code>. Transfer
+        amounts are decimal ICLD by default. The wallet reads the chain id from
+        <code>icld_getChainInfo</code> so a signature is built for the network the node
+        reports.
+      </p>
+      <h3>12.2 What a reviewer can run today</h3>
+      <p>
+        A reviewer can build the crate, run <code>cargo test</code>, start the Compose
+        testnet, wait for height to advance on all three RPC ports, and send a signed
+        transfer that appears on the non-mining node. That path exercises key
+        generation, ML-DSA signing, mempool admission, mining, P2P relay, and balance
+        queries. It does not exercise a public internet deployment.
+      </p>
+
+      <h2 id="security">13. Security considerations</h2>
+      <p>
+        Post-quantum signatures remove the Shor exposure of classical spend authorization.
+        They do not remove ordinary ledger risks: implementation bugs, peer attacks, wallet
+        theft, or consensus failures.
+      </p>
+      <p>Specific prototype risks:</p>
+      <ul>
+        <li>The <code>ml-dsa</code> and <code>ml-kem</code> crates state that they have not been independently audited.</li>
+        <li>Wallet seeds are stored unencrypted.</li>
+        <li>RPC has no authentication. It must stay on localhost or behind a tunnel.</li>
+        <li>BLAKE3 mining is not ASIC-resistant.</li>
+        <li>P2P lacks peer authentication beyond the encrypted handshake.</li>
+        <li>Large signatures increase bandwidth and storage costs. Block and mempool limits must be revisited before a public network.</li>
+        <li>Difficulty adjustment is a simplified clamp, not a full production retargeter.</li>
+      </ul>
+      <p>
+        Operators should treat every current ICLD balance as disposable test data and should
+        not expose RPC to the public internet.
+      </p>
+      <h3>13.1 Signature and encoding rules</h3>
+      <p>
+        Verification fails closed. A public key of the wrong length, a signature of the
+        wrong length, a signature that does not decode, or a signature that does not
+        verify all reject the transaction. The node does not attempt to repair encodings.
+        Canonical transaction bytes are constructed by the protocol, not by JSON key
+        order, so two implementations can agree on the signed message.
+      </p>
+      <h3>13.2 Replay and domain separation</h3>
+      <p>
+        Three domain separators appear in the prototype: <code>ICLD-ADDR-v1</code> for
+        addresses, <code>ICLD-TX-v1</code> for spends, and <code>ICLD-P2P-HYBRID-v1</code>
+        for transport keys. Block headers begin with <code>ICLDBK01</code>. These labels
+        keep hashes and signatures from being reused across contexts. The chain id inside
+        the signed payload is the replay defense between networks.
+      </p>
+      <h3>13.3 Denial of service</h3>
+      <p>
+        Post-quantum objects are large. An unauthenticated peer or RPC client could try
+        to flood a node with invalid signatures. The prototype checks encoding length
+        before expensive verification, caps transactions per block, and caps P2P frames
+        at 8 MiB. A public network will need peer scoring, mempool limits per sender,
+        and RPC rate limits. Those controls are not finished.
+      </p>
+
+      <h2 id="prototype">14. Prototype limits</h2>
+      <p>The following blueprint items were deferred or changed, and the reasons are recorded here:</p>
+      <ul>
+        <li><strong>Substrate solo chain.</strong> Replaced by a standalone Rust node because of ML-DSA key sizes and proof of work.</li>
+        <li><strong>RandomX.</strong> Replaced by BLAKE3 for the prototype because RandomX needs a large dataset and a C++ build.</li>
+        <li><strong>ML-KEM P2P.</strong> Implemented as a hybrid handshake. Surrounding peer management is still prototype code.</li>
+      </ul>
+      <p>
+        Persistence stores the canonical chain only. Wallet files are JSON with a hex seed.
+        There is no fee market beyond a minimum fee. There is no light client.
+      </p>
+
+      <h2 id="mainnet">15. Requirements before mainnet</h2>
+      <p>Mainnet is out of scope for the current software. Before any such network:</p>
+      <ol>
+        <li>Independent cryptography and protocol audit.</li>
+        <li>Legal review of issuance, mining, consumer protection, and public communications.</li>
+        <li>A block explorer.</li>
+        <li>A GUI wallet with encrypted key storage.</li>
+        <li>Hardened P2P: identity, eclipse and sybil resistance, and connection limits.</li>
+        <li>Public seed nodes and documented bootstrapping.</li>
+        <li>RandomX or another ASIC-resistant proof of work, with public benchmarks.</li>
+        <li>Encrypted wallets and a backup standard.</li>
+        <li>Fee and denial-of-service limits sized for multi-kilobyte signatures.</li>
+        <li>Reproducible builds, signed releases, and a disclosure policy.</li>
+        <li>A longer public testnet with external miners and upgrade rehearsals.</li>
+      </ol>
+      <p>
+        Until those items are done, Ironclad remains a testnet prototype: useful for reading
+        the design, running a local chain, and reviewing the post-quantum authentication path,
+        and not suitable for real value.
+      </p>
+    </main>
+
+    <footer class="site">
+      <div class="wrap foot">
+        <div>Ironclad (ICLD) · project owner Wyatt Peterson</div>
+        <div>Testnet only · unaudited · no real value</div>
+      </div>
+    </footer>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CLI wallet · Ironclad</title>
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body data-page="wallet">
+    <div class="banner">Testnet only, unaudited, no real value. ICLD balances on this software are worthless test data.</div>
+    <header class="site">
+      <div class="wrap nav">
+        <a class="brand" href="/"><img src="/favicon.svg" alt="" /> IRONCLAD <span>ICLD</span></a>
+        <button class="menu-btn" type="button">Menu</button>
+        <nav class="links">
+          <a data-page="home" href="/">Home</a>
+          <a data-page="whitepaper" href="/whitepaper.html">Whitepaper</a>
+          <a data-page="node" href="/node.html">Run a node</a>
+          <a data-page="wallet" href="/wallet.html">Wallet</a>
+          <a data-page="roadmap" href="/roadmap.html">Roadmap</a>
+          <a data-page="faq" href="/faq.html">FAQ</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap" style="padding: 2.5rem 0 3rem">
+      <div class="kicker">CLI</div>
+      <h1>Wallet guide</h1>
+      <p class="lede">
+        <code>icld-wallet</code> generates ML-DSA-65 keys, shows the <code>icld1…</code> address,
+        checks a balance, and signs transfers locally. The node never receives the seed.
+      </p>
+      <p class="notice">
+        Wallet files store the 32-byte ML-DSA seed in hex, unencrypted. Treat them as testnet-only
+        secrets. Encrypted wallets and mnemonic backup are still on the roadmap.
+      </p>
+
+      <h2>Build</h2>
+      <pre><code>cargo build --release --bins
+# binaries: target/release/icld-wallet and target/release/icld-node</code></pre>
+
+      <h2>Create a wallet</h2>
+      <pre><code>./target/release/icld-wallet keygen --out alice.wallet.json
+./target/release/icld-wallet address --wallet alice.wallet.json</code></pre>
+      <p>
+        Addresses are <code>icld1</code> followed by the hex of
+        SHA3-256(<code>ICLD-ADDR-v1</code> || ML-DSA-65 public key) and a 4-byte checksum.
+      </p>
+
+      <h2>Check a balance</h2>
+      <pre><code>./target/release/icld-wallet balance \
+  --wallet alice.wallet.json \
+  --rpc http://127.0.0.1:8545
+
+./target/release/icld-wallet balance \
+  --address icld1... \
+  --rpc http://127.0.0.1:8545
+
+./target/release/icld-wallet info --rpc http://127.0.0.1:8545</code></pre>
+
+      <h2>Sign and send a transfer</h2>
+      <pre><code>./target/release/icld-wallet transfer \
+  --wallet alice.wallet.json \
+  --to icld1...recipient... \
+  --amount 1.25 \
+  --rpc http://127.0.0.1:8545</code></pre>
+      <p>
+        The wallet reads the sender nonce from the node, builds the canonical
+        <code>ICLD-TX-v1</code> payload, signs it with ML-DSA-65, and submits the raw
+        transaction. Amounts are in ICLD unless <code>--sparks</code> is set. The default fee
+        is 0.0001 ICLD.
+      </p>
+
+      <h2>What the node checks</h2>
+      <ul>
+        <li>The public key decodes as ML-DSA-65</li>
+        <li>The signature verifies over the canonical payload</li>
+        <li>The chain id matches</li>
+        <li>The nonce matches the sender account</li>
+        <li>The balance covers amount plus fee</li>
+        <li>The fee is at least the protocol minimum</li>
+      </ul>
+    </main>
+    <footer class="site">
+      <div class="wrap foot">
+        <div>Ironclad (ICLD) · project owner Wyatt Peterson</div>
+        <div>Testnet only · unaudited · no real value</div>
+      </div>
+    </footer>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

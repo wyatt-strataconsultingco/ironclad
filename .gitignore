@@ -1,4 +1,6 @@
 /target
+/website/node_modules
+/website/dist
 /data
 /data-*
 *.wallet.json
